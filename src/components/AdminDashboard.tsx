@@ -4,10 +4,12 @@ import {
   collection,
   deleteDoc,
   doc,
+  limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import {
@@ -32,6 +34,8 @@ import {
 import {
   generateAutomatedDeliverable,
   type GeneratedDeliverableResult,
+  type LaunchpadDeliverable,
+  type PositioningDeliverable,
 } from '../lib/deliverables';
 import {
   ADMIN_ALLOWLIST_EMAILS,
@@ -41,9 +45,12 @@ import {
   db,
   formatLaunchpadForAI,
   formatPositioningForAI,
+  generateSafeId,
   googleProvider,
   handleFirestoreError,
   OperationType,
+  type DeliverableRecord,
+  type DeliverableStatus,
   type DiagnosticStatus,
   type LaunchpadSubmissionRecord,
   type PartnerApplicationRecord,
@@ -103,6 +110,30 @@ function csvEscape(val: unknown): string {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
+function deliverableRecordToResult(rec: DeliverableRecord): GeneratedDeliverableResult {
+  const generatedAt =
+    rec.updatedAt && typeof rec.updatedAt.toDate === 'function'
+      ? rec.updatedAt.toDate().toISOString()
+      : rec.createdAt && typeof rec.createdAt.toDate === 'function'
+      ? rec.createdAt.toDate().toISOString()
+      : new Date().toISOString();
+
+  if (rec.kind === 'launchpad') {
+    return {
+      kind: 'launchpad',
+      lang: rec.lang,
+      generatedAt,
+      deliverable: rec.deliverable as unknown as LaunchpadDeliverable,
+    };
+  }
+  return {
+    kind: 'positioning',
+    lang: rec.lang,
+    generatedAt,
+    deliverable: rec.deliverable as unknown as PositioningDeliverable,
+  };
+}
+
 export function AdminDashboard({
   onBackToSite,
   onOpenPositioningPreview,
@@ -116,6 +147,8 @@ export function AdminDashboard({
   const [submissions, setSubmissions] = useState<LaunchpadSubmissionRecord[]>([]);
   const [positioningIntakes, setPositioningIntakes] = useState<PositioningIntakeRecord[]>([]);
   const [partners, setPartners] = useState<PartnerApplicationRecord[]>([]);
+  const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
+  const [updatingDeliverableId, setUpdatingDeliverableId] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
@@ -174,13 +207,31 @@ export function AdminDashboard({
       setSubmissions([]);
       setPositioningIntakes([]);
       setPartners([]);
+      setDeliverables([]);
       return;
     }
 
     setLoadingData(true);
-    const diagQuery = query(collection(db, 'diagnosticSubmissions'), orderBy('createdAt', 'desc'));
-    const posQuery = query(collection(db, 'step1Intakes'), orderBy('createdAt', 'desc'));
-    const partnerQuery = query(collection(db, 'partnerApplications'), orderBy('createdAt', 'desc'));
+    const diagQuery = query(
+      collection(db, 'diagnosticSubmissions'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const posQuery = query(
+      collection(db, 'step1Intakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const partnerQuery = query(
+      collection(db, 'partnerApplications'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const delivQuery = query(
+      collection(db, 'deliverables'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
 
     const unsubDiag = onSnapshot(
       diagQuery,
@@ -240,10 +291,29 @@ export function AdminDashboard({
       }
     );
 
+    const unsubDeliverables = onSnapshot(
+      delivQuery,
+      (snap) => {
+        const items: DeliverableRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<DeliverableRecord, 'id'>),
+        }));
+        setDeliverables(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'deliverables');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
     return () => {
       unsubDiag();
       unsubPos();
       unsubPartners();
+      unsubDeliverables();
     };
   }, [authReady, user]);
 
@@ -281,6 +351,13 @@ export function AdminDashboard({
       submissions.find((s) => s.email.trim().toLowerCase() === emailLower) ||
       submissions.find((s) => s.businessName.trim().toLowerCase() === bizLower)
     );
+  };
+
+  const findSavedDeliverable = (
+    submissionId: string,
+    kind: 'launchpad' | 'positioning'
+  ): DeliverableRecord | undefined => {
+    return deliverables.find((d) => d.submissionId === submissionId && d.kind === kind);
   };
 
   const filteredSubmissions = useMemo(() => {
@@ -447,6 +524,24 @@ export function AdminDashboard({
     }
   };
 
+  const handleDeliverableStatusUpdate = async (
+    record: DeliverableRecord,
+    nextStatus: DeliverableStatus
+  ) => {
+    setUpdatingDeliverableId(record.id);
+    const path = `deliverables/${record.id}`;
+    try {
+      await updateDoc(doc(db, 'deliverables', record.id), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    } finally {
+      setUpdatingDeliverableId(null);
+    }
+  };
+
   const handleGenerateLeadDeliverable = async (lead: LaunchpadSubmissionRecord) => {
     setGeneratingLeadDeliverable(true);
     setLeadDeliverableError(null);
@@ -470,6 +565,38 @@ export function AdminDashboard({
         q8Goal: lead.q8Goal,
       });
       setLeadDeliverable(res);
+
+      const existingDeliv = findSavedDeliverable(lead.id, 'launchpad');
+      if (existingDeliv) {
+        try {
+          await updateDoc(doc(db, 'deliverables', existingDeliv.id), {
+            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            lang: res.lang,
+            status: 'draft' as const,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (persistErr) {
+          handleFirestoreError(persistErr, OperationType.UPDATE, `deliverables/${existingDeliv.id}`);
+        }
+      } else {
+        const deliverableId = generateSafeId('deliv');
+        try {
+          await setDoc(doc(db, 'deliverables', deliverableId), {
+            submissionId: lead.id,
+            kind: 'launchpad' as const,
+            lang: res.lang,
+            businessName: lead.businessName.trim().slice(0, 140),
+            fullName: lead.fullName.trim().slice(0, 120),
+            email: lead.email.trim().slice(0, 160),
+            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            status: 'draft' as const,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (persistErr) {
+          handleFirestoreError(persistErr, OperationType.CREATE, `deliverables/${deliverableId}`);
+        }
+      }
     } catch (err) {
       setLeadDeliverableError(err instanceof Error ? err.message : 'Generation failed.');
     } finally {
@@ -497,6 +624,38 @@ export function AdminDashboard({
         q7AntiAvatarOther: intake.q7AntiAvatarOther,
       });
       setPosDeliverable(res);
+
+      const existingDeliv = findSavedDeliverable(intake.id, 'positioning');
+      if (existingDeliv) {
+        try {
+          await updateDoc(doc(db, 'deliverables', existingDeliv.id), {
+            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            lang: res.lang,
+            status: 'draft' as const,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (persistErr) {
+          handleFirestoreError(persistErr, OperationType.UPDATE, `deliverables/${existingDeliv.id}`);
+        }
+      } else {
+        const deliverableId = generateSafeId('deliv');
+        try {
+          await setDoc(doc(db, 'deliverables', deliverableId), {
+            submissionId: intake.id,
+            kind: 'positioning' as const,
+            lang: res.lang,
+            businessName: intake.businessName.trim().slice(0, 140),
+            fullName: intake.fullName.trim().slice(0, 120),
+            email: intake.email.trim().slice(0, 160),
+            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            status: 'draft' as const,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (persistErr) {
+          handleFirestoreError(persistErr, OperationType.CREATE, `deliverables/${deliverableId}`);
+        }
+      }
     } catch (err) {
       setPosDeliverableError(err instanceof Error ? err.message : 'Generation failed.');
     } finally {
@@ -1253,70 +1412,126 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              {/* Direct Automated Deliverable Builder */}
-              <div className="bg-[#FAF8F4] border border-[#C85A28] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 no-print">
-                  <div>
-                    <p className="font-mono text-[11px] uppercase text-[#C85A28]">
-                      Automated Customer Deliverable
-                    </p>
-                    <h3 className="font-display text-sm font-bold text-[#2B2F36]">
-                      Generate 1-Page Launchpad Roadmap Directly
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA] font-mono text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setDeliverableLang('en')}
-                        className={`px-2.5 py-1.5 ${
-                          deliverableLang === 'en' ? 'bg-[#2B2F36] text-[#F4F1EA]' : 'text-[#2B2F36]'
-                        }`}
-                      >
-                        EN
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeliverableLang('es')}
-                        className={`px-2.5 py-1.5 ${
-                          deliverableLang === 'es' ? 'bg-[#2B2F36] text-[#F4F1EA]' : 'text-[#2B2F36]'
-                        }`}
-                      >
-                        ES
-                      </button>
+              {/* Direct Automated Deliverable Builder & Persisted Deliverable Viewer */}
+              {(() => {
+                const savedRecord = findSavedDeliverable(selectedLead.id, 'launchpad');
+                const displayedResult =
+                  leadDeliverable || (savedRecord ? deliverableRecordToResult(savedRecord) : null);
+
+                return (
+                  <div className="bg-[#FAF8F4] border border-[#C85A28] p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-mono text-[11px] uppercase text-[#C85A28]">
+                            Automated Customer Deliverable
+                          </p>
+                          {savedRecord && (
+                            <span
+                              className={`font-mono text-[10px] uppercase px-2 py-0.5 border ${
+                                savedRecord.status === 'released'
+                                  ? 'border-[#2B2F36] bg-[#2B2F36] text-[#F4F1EA]'
+                                  : 'border-[#C85A28] bg-[#C85A28]/10 text-[#C85A28]'
+                              }`}
+                            >
+                              {savedRecord.status === 'released' ? 'Released' : 'Saved Draft'}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-display text-sm font-bold text-[#2B2F36]">
+                          1-Page Launchpad Roadmap
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {savedRecord && savedRecord.status !== 'released' && (
+                          <button
+                            type="button"
+                            disabled={updatingDeliverableId === savedRecord.id}
+                            onClick={() =>
+                              void handleDeliverableStatusUpdate(savedRecord, 'released')
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2B2F36] text-[#F4F1EA] text-xs font-mono hover:bg-[#1e2126] disabled:opacity-60"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            {updatingDeliverableId === savedRecord.id
+                              ? 'Releasing...'
+                              : 'Mark Released'}
+                          </button>
+                        )}
+                        {savedRecord && savedRecord.status === 'released' && (
+                          <button
+                            type="button"
+                            disabled={updatingDeliverableId === savedRecord.id}
+                            onClick={() =>
+                              void handleDeliverableStatusUpdate(savedRecord, 'draft')
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4CFC4] text-[#5A606B] text-xs font-mono hover:border-[#2B2F36] hover:text-[#2B2F36] disabled:opacity-60"
+                          >
+                            Revert to Draft
+                          </button>
+                        )}
+                        <div className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA] font-mono text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setDeliverableLang('en')}
+                            className={`px-2.5 py-1.5 ${
+                              deliverableLang === 'en'
+                                ? 'bg-[#2B2F36] text-[#F4F1EA]'
+                                : 'text-[#2B2F36]'
+                            }`}
+                          >
+                            EN
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeliverableLang('es')}
+                            className={`px-2.5 py-1.5 ${
+                              deliverableLang === 'es'
+                                ? 'bg-[#2B2F36] text-[#F4F1EA]'
+                                : 'text-[#2B2F36]'
+                            }`}
+                          >
+                            ES
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={generatingLeadDeliverable}
+                          onClick={() => void handleGenerateLeadDeliverable(selectedLead)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-mono hover:bg-[#AF4C1F] disabled:opacity-60"
+                        >
+                          {generatingLeadDeliverable ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5" />
+                          )}
+                          {generatingLeadDeliverable
+                            ? 'Generating...'
+                            : displayedResult
+                            ? 'Regenerate Roadmap'
+                            : 'Generate Roadmap Now'}
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={generatingLeadDeliverable}
-                      onClick={() => void handleGenerateLeadDeliverable(selectedLead)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-mono hover:bg-[#AF4C1F] disabled:opacity-60"
-                    >
-                      {generatingLeadDeliverable ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5" />
-                      )}
-                      {generatingLeadDeliverable ? 'Generating...' : 'Generate Roadmap Now'}
-                    </button>
+
+                    {leadDeliverableError && (
+                      <p className="text-xs text-[#C85A28]">{leadDeliverableError}</p>
+                    )}
+
+                    {displayedResult && (
+                      <DeliverableViewer
+                        result={displayedResult}
+                        meta={{
+                          fullName: selectedLead.fullName,
+                          businessName: selectedLead.businessName,
+                          email: selectedLead.email,
+                        }}
+                        defaultShowQa={true}
+                      />
+                    )}
                   </div>
-                </div>
-
-                {leadDeliverableError && (
-                  <p className="text-xs text-[#C85A28]">{leadDeliverableError}</p>
-                )}
-
-                {leadDeliverable && (
-                  <DeliverableViewer
-                    result={leadDeliverable}
-                    meta={{
-                      fullName: selectedLead.fullName,
-                      businessName: selectedLead.businessName,
-                      email: selectedLead.email,
-                    }}
-                    defaultShowQa={true}
-                  />
-                )}
-              </div>
+                );
+              })()}
 
               {/* Editable Operator Profile & 7-Day Credit Controls */}
               <div className="bg-[#FAF8F4] border border-[#2B2F36] p-5 space-y-4">
@@ -1532,70 +1747,126 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              {/* Direct Automated Positioning Charter Generator */}
-              <div className="bg-[#FAF8F4] border border-[#C85A28] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 no-print">
-                  <div>
-                    <p className="font-mono text-[11px] uppercase text-[#C85A28]">
-                      Automated Customer Deliverable
-                    </p>
-                    <h3 className="font-display text-sm font-bold text-[#2B2F36]">
-                      Generate 1-Page 01. Positioning Charter Directly
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA] font-mono text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setDeliverableLang('en')}
-                        className={`px-2.5 py-1.5 ${
-                          deliverableLang === 'en' ? 'bg-[#2B2F36] text-[#F4F1EA]' : 'text-[#2B2F36]'
-                        }`}
-                      >
-                        EN
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeliverableLang('es')}
-                        className={`px-2.5 py-1.5 ${
-                          deliverableLang === 'es' ? 'bg-[#2B2F36] text-[#F4F1EA]' : 'text-[#2B2F36]'
-                        }`}
-                      >
-                        ES
-                      </button>
+              {/* Direct Automated Positioning Charter Generator & Persisted Deliverable Viewer */}
+              {(() => {
+                const savedRecord = findSavedDeliverable(selectedPositioning.id, 'positioning');
+                const displayedResult =
+                  posDeliverable || (savedRecord ? deliverableRecordToResult(savedRecord) : null);
+
+                return (
+                  <div className="bg-[#FAF8F4] border border-[#C85A28] p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-mono text-[11px] uppercase text-[#C85A28]">
+                            Automated Customer Deliverable
+                          </p>
+                          {savedRecord && (
+                            <span
+                              className={`font-mono text-[10px] uppercase px-2 py-0.5 border ${
+                                savedRecord.status === 'released'
+                                  ? 'border-[#2B2F36] bg-[#2B2F36] text-[#F4F1EA]'
+                                  : 'border-[#C85A28] bg-[#C85A28]/10 text-[#C85A28]'
+                              }`}
+                            >
+                              {savedRecord.status === 'released' ? 'Released' : 'Saved Draft'}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-display text-sm font-bold text-[#2B2F36]">
+                          1-Page 01. Positioning Charter
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {savedRecord && savedRecord.status !== 'released' && (
+                          <button
+                            type="button"
+                            disabled={updatingDeliverableId === savedRecord.id}
+                            onClick={() =>
+                              void handleDeliverableStatusUpdate(savedRecord, 'released')
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2B2F36] text-[#F4F1EA] text-xs font-mono hover:bg-[#1e2126] disabled:opacity-60"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            {updatingDeliverableId === savedRecord.id
+                              ? 'Releasing...'
+                              : 'Mark Released'}
+                          </button>
+                        )}
+                        {savedRecord && savedRecord.status === 'released' && (
+                          <button
+                            type="button"
+                            disabled={updatingDeliverableId === savedRecord.id}
+                            onClick={() =>
+                              void handleDeliverableStatusUpdate(savedRecord, 'draft')
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4CFC4] text-[#5A606B] text-xs font-mono hover:border-[#2B2F36] hover:text-[#2B2F36] disabled:opacity-60"
+                          >
+                            Revert to Draft
+                          </button>
+                        )}
+                        <div className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA] font-mono text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setDeliverableLang('en')}
+                            className={`px-2.5 py-1.5 ${
+                              deliverableLang === 'en'
+                                ? 'bg-[#2B2F36] text-[#F4F1EA]'
+                                : 'text-[#2B2F36]'
+                            }`}
+                          >
+                            EN
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeliverableLang('es')}
+                            className={`px-2.5 py-1.5 ${
+                              deliverableLang === 'es'
+                                ? 'bg-[#2B2F36] text-[#F4F1EA]'
+                                : 'text-[#2B2F36]'
+                            }`}
+                          >
+                            ES
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={generatingPosDeliverable}
+                          onClick={() => void handleGeneratePosDeliverable(selectedPositioning)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-mono hover:bg-[#AF4C1F] disabled:opacity-60"
+                        >
+                          {generatingPosDeliverable ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5" />
+                          )}
+                          {generatingPosDeliverable
+                            ? 'Generating...'
+                            : displayedResult
+                            ? 'Regenerate Charter'
+                            : 'Generate Charter Now'}
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={generatingPosDeliverable}
-                      onClick={() => void handleGeneratePosDeliverable(selectedPositioning)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-mono hover:bg-[#AF4C1F] disabled:opacity-60"
-                    >
-                      {generatingPosDeliverable ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5" />
-                      )}
-                      {generatingPosDeliverable ? 'Generating...' : 'Generate Charter Now'}
-                    </button>
+
+                    {posDeliverableError && (
+                      <p className="text-xs text-[#C85A28]">{posDeliverableError}</p>
+                    )}
+
+                    {displayedResult && (
+                      <DeliverableViewer
+                        result={displayedResult}
+                        meta={{
+                          fullName: selectedPositioning.fullName,
+                          businessName: selectedPositioning.businessName,
+                          email: selectedPositioning.email,
+                        }}
+                        defaultShowQa={true}
+                      />
+                    )}
                   </div>
-                </div>
-
-                {posDeliverableError && (
-                  <p className="text-xs text-[#C85A28]">{posDeliverableError}</p>
-                )}
-
-                {posDeliverable && (
-                  <DeliverableViewer
-                    result={posDeliverable}
-                    meta={{
-                      fullName: selectedPositioning.fullName,
-                      businessName: selectedPositioning.businessName,
-                      email: selectedPositioning.email,
-                    }}
-                    defaultShowQa={true}
-                  />
-                )}
-              </div>
+                );
+              })()}
 
               <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-4">
                 <p className="font-mono text-[11px] uppercase text-[#C85A28]">

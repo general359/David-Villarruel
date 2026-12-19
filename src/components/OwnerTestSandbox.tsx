@@ -587,16 +587,17 @@ export function OwnerTestSandbox({
           );
         }
 
-        if (saveToDb) {
-          const ensureMin = (val: string | undefined, min: number, fallback: string, max: number) => {
-            const trimmed = (val || '').trim();
-            return (trimmed.length >= min ? trimmed : fallback).slice(0, max);
-          };
-          const emailRaw = (lpForm.email || '').trim();
-          const safeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)
-            ? emailRaw.slice(0, 160)
-            : 'owner-test@sortedventures.local';
+        let createdSubId: string | null = null;
+        const ensureMin = (val: string | undefined, min: number, fallback: string, max: number) => {
+          const trimmed = (val || '').trim();
+          return (trimmed.length >= min ? trimmed : fallback).slice(0, max);
+        };
+        const lpEmailRaw = (lpForm.email || '').trim();
+        const safeLpEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lpEmailRaw)
+          ? lpEmailRaw.slice(0, 160)
+          : 'owner-test@sortedventures.local';
 
+        if (saveToDb) {
           const submissionId = generateSafeId('diag');
           const path = `diagnosticSubmissions/${submissionId}`;
           try {
@@ -608,7 +609,7 @@ export function OwnerTestSandbox({
               teamSize: lpForm.teamSize,
               webOrSocial: (lpForm.webOrSocial || '').trim().slice(0, 200),
               referralSource: 'Search / Direct',
-              email: safeEmail,
+              email: safeLpEmail,
               phone: ensureMin(lpForm.phone, 7, '555-000-0000', 40),
               preferredCallWindow: 'Flexible — Text Me Options',
               q1WhoPays: ensureMin(lpForm.q1WhoPays, 5, 'Local clients booking service.', 2000),
@@ -623,6 +624,7 @@ export function OwnerTestSandbox({
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
+            createdSubId = submissionId;
             setSavedDocId(submissionId);
           } catch (fsErr) {
             handleFirestoreError(fsErr, OperationType.CREATE, path);
@@ -631,6 +633,30 @@ export function OwnerTestSandbox({
 
         const res = await generateAutomatedDeliverable('launchpad', lang, lpForm);
         setGeneratedResult(res);
+
+        if (saveToDb && createdSubId) {
+          const deliverableId = generateSafeId('deliv');
+          try {
+            await setDoc(doc(db, 'deliverables', deliverableId), {
+              submissionId: createdSubId,
+              kind: 'launchpad' as const,
+              lang: res.lang,
+              businessName: ensureMin(lpForm.businessName, 1, 'Sorted Ventures Test', 140),
+              fullName: ensureMin(lpForm.fullName, 2, 'Test Operator', 120),
+              email: safeLpEmail,
+              deliverable: res.deliverable as unknown as Record<string, unknown>,
+              status: 'draft' as const,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          } catch (delivErr) {
+            try {
+              handleFirestoreError(delivErr, OperationType.CREATE, `deliverables/${deliverableId}`);
+            } catch {
+              // Non-blocking
+            }
+          }
+        }
       } else {
         if (!posForm.fullName.trim() || !posForm.businessName.trim() || !posForm.q1CoreFocus.trim()) {
           throw new Error(
@@ -640,16 +666,17 @@ export function OwnerTestSandbox({
           );
         }
 
-        if (saveToDb) {
-          const ensureMin = (val: string | undefined, min: number, fallback: string, max: number) => {
-            const trimmed = (val || '').trim();
-            return (trimmed.length >= min ? trimmed : fallback).slice(0, max);
-          };
-          const emailRaw = (posForm.email || '').trim();
-          const safeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)
-            ? emailRaw.slice(0, 160)
-            : 'owner-test@sortedventures.local';
+        let createdIntakeId: string | null = null;
+        const ensureMin = (val: string | undefined, min: number, fallback: string, max: number) => {
+          const trimmed = (val || '').trim();
+          return (trimmed.length >= min ? trimmed : fallback).slice(0, max);
+        };
+        const posEmailRaw = (posForm.email || '').trim();
+        const safePosEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(posEmailRaw)
+          ? posEmailRaw.slice(0, 160)
+          : 'owner-test@sortedventures.local';
 
+        if (saveToDb) {
           const intakeId = generateSafeId('pos01');
           const path = `step1Intakes/${intakeId}`;
           const rawBuyers =
@@ -666,7 +693,7 @@ export function OwnerTestSandbox({
             await setDoc(doc(db, 'step1Intakes', intakeId), {
               fullName: ensureMin(posForm.fullName, 2, 'Test Operator', 120),
               businessName: ensureMin(posForm.businessName, 1, 'Sorted Ventures Test', 140),
-              email: safeEmail,
+              email: safePosEmail,
               oneLineSummary: ensureMin(posForm.oneLineSummary, 5, 'Independent specialist service', 300),
               q1CoreFocus: ensureMin(posForm.q1CoreFocus, 5, 'Core high-margin specialist service', 2000),
               q2CommodityTrap: ensureMin(posForm.q2CommodityTrap, 5, 'Low-margin small jobs', 2000),
@@ -681,6 +708,7 @@ export function OwnerTestSandbox({
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
+            createdIntakeId = intakeId;
             setSavedDocId(intakeId);
           } catch (fsErr) {
             handleFirestoreError(fsErr, OperationType.CREATE, path);
@@ -689,6 +717,30 @@ export function OwnerTestSandbox({
 
         const res = await generateAutomatedDeliverable('positioning', lang, posForm);
         setGeneratedResult(res);
+
+        if (saveToDb && createdIntakeId) {
+          const deliverableId = generateSafeId('deliv');
+          try {
+            await setDoc(doc(db, 'deliverables', deliverableId), {
+              submissionId: createdIntakeId,
+              kind: 'positioning' as const,
+              lang: res.lang,
+              businessName: ensureMin(posForm.businessName, 1, 'Sorted Ventures Test', 140),
+              fullName: ensureMin(posForm.fullName, 2, 'Test Operator', 120),
+              email: safePosEmail,
+              deliverable: res.deliverable as unknown as Record<string, unknown>,
+              status: 'draft' as const,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          } catch (delivErr) {
+            try {
+              handleFirestoreError(delivErr, OperationType.CREATE, `deliverables/${deliverableId}`);
+            } catch {
+              // Non-blocking
+            }
+          }
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unexpected error while generating deliverable.');

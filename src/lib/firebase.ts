@@ -1,7 +1,8 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore, Timestamp } from 'firebase/firestore';
+import { getFirestore, Timestamp } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { formatBundlesForAIPrompt } from '../config/bundles';
 import { SITE_CONFIG } from '../config/siteConfig';
 
 const app = initializeApp(firebaseConfig);
@@ -62,18 +63,6 @@ export function handleFirestoreError(
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
-
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
-  }
-}
-
-void testConnection();
 
 export function generateSafeId(prefix: string): string {
   const rand =
@@ -183,6 +172,22 @@ export interface PartnerApplicationRecord {
   updatedAt?: Timestamp | null;
 }
 
+export type DeliverableStatus = 'draft' | 'released';
+
+export interface DeliverableRecord {
+  id: string;
+  submissionId: string;
+  kind: 'launchpad' | 'positioning';
+  lang: 'en' | 'es';
+  businessName: string;
+  fullName: string;
+  email: string;
+  deliverable: Record<string, unknown>;
+  status: DeliverableStatus;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
 /**
  * Formats a Launchpad submission wrapped in the Sorted Ventures — Launchpad AI prompt.
  */
@@ -196,10 +201,13 @@ export function formatLaunchpadForAI(data: LaunchpadSubmissionRecord): string {
     '- Block 4: Ownership (07. Protection [parallel], 08. Scorecard)',
     '- Outer Ring: Horizon (12-Month Graduation Close)',
     '',
+    'Official Flat-Fee Bundles (ONLY prescribe from this exact list):',
+    formatBundlesForAIPrompt(),
+    '',
     'Below are the raw Launchpad intake answers from a skilled independent service provider or trade shop owner. Translate their plain-spoken answers into a sharp, zero-jargon, 1-Page Spiral Diagnostic Roadmap (if the client wrote in Spanish, write the client-facing roadmap in natural, plain-spoken Spanish) containing:',
     '1. Discovered Buyer Segments & Current-State Operational Snapshot.',
     '2. Top 1–2 Red-Zone Bottlenecks mapped to the exact Blocks & Bricks (01–08) — proving why internal bricks (01. Positioning through 05. Pricing) must lock in before external sales (06. Connecting).',
-    '3. Prescribed Flat-Fee Bundle (Profit & Quoting Engine $795, Business-in-a-Box $1,495, B2B Commercial Scaling Sprint $2,495, or Single Brick $250) + whether 07. Protection (VIP Partner Handoffs) should trigger immediately in parallel.',
+    '3. Prescribed Flat-Fee Bundle from the official list above + whether 07. Protection (VIP Partner Handoffs) should trigger immediately in parallel.',
     '4. 30-Minute Review Call Triage Questions to confirm before kickoff.',
     '',
     '--- CLIENT RAW LAUNCHPAD ANSWERS ---',

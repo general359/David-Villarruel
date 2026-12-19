@@ -1,3 +1,4 @@
+import { BUNDLE_MAP } from '../config/bundles';
 import type {
   CoreValueItem,
   LaunchpadIndustryPreset,
@@ -397,10 +398,10 @@ export const PRICING_TIERS_ES: PricingTier[] = [
     id: 'profit-quoting',
     tierLabel: 'Nivel 2 · Mejor',
     name: 'Motor de Margen y Cotización',
-    price: '$795',
+    price: BUNDLE_MAP['profit-quoting'].price,
     turnaround: '5–7 días hábiles · Tarifa fija única',
     audience: 'Para Operadores Solos con Fugas de Margen',
-    bricksIncluded: '01. Posicionamiento · 02. Menú · 04. Sistemas · 05. Precios',
+    bricksIncluded: BUNDLE_MAP['profit-quoting'].bricksIncludedEs,
     highlights: [
       '01. Posicionamiento — Carta Estratégica y Filtro de Banderas Rojas',
       '02. Menú — Paquetes Bueno / Mejor / Superior con Límites de Alcance',
@@ -412,11 +413,11 @@ export const PRICING_TIERS_ES: PricingTier[] = [
   {
     id: 'business-in-a-box',
     tierLabel: 'Nivel 3 · Superior · Más Popular',
-    name: 'Negocio Llave en Mano',
-    price: '$1,495',
+    name: BUNDLE_MAP['business-in-a-box'].nameEs,
+    price: BUNDLE_MAP['business-in-a-box'].price,
     turnaround: '5–10 días hábiles · Sistema completo terminado',
     audience: 'Sistema Integral para Profesionales Independientes',
-    bricksIncluded: 'Los 4 Bloques (Piezas 01–08) + Aliados VIP + Horizonte',
+    bricksIncluded: BUNDLE_MAP['business-in-a-box'].bricksIncludedEs,
     highlights: [
       'Bloque 1: Identidad — 01. Posicionamiento y 02. Menú',
       'Bloque 2: Experiencia — 03. Recorrido y 04. Sistemas',
@@ -429,12 +430,11 @@ export const PRICING_TIERS_ES: PricingTier[] = [
   {
     id: 'b2b-scaling',
     tierLabel: 'Talleres y Equipos · 2–3 Cuadrillas',
-    name: 'Sprint de Escalamiento Comercial B2B',
-    price: '$2,495',
+    name: BUNDLE_MAP['b2b-scaling'].nameEs,
+    price: BUNDLE_MAP['b2b-scaling'].price,
     turnaround: '7–10 días hábiles · Para negocios de $500k–$2M',
     audience: 'Para Equipos que Corrigen Desvíos de Margen y Estimación',
-    bricksIncluded:
-      '02. Menú · 04. Sistemas · 05. Precios (Auditoría QBO 5 Filtros) · 08. Tablero (3 Lentes) + Horizonte',
+    bricksIncluded: BUNDLE_MAP['b2b-scaling'].bricksIncludedEs,
     highlights: [
       '02. Menú — Paquetes Comerciales y Mantenimiento Recurrente B2B',
       '04. Sistemas — Checklists Laminados para Cuadrillas y Guía Día Uno',
@@ -446,11 +446,11 @@ export const PRICING_TIERS_ES: PricingTier[] = [
   {
     id: 'fractional-gm',
     tierLabel: 'Ancla Empresarial · Varias Cuadrillas',
-    name: 'Transformación GM Fraccional en Sitio',
-    price: '$5,500+',
+    name: BUNDLE_MAP['fractional-gm'].nameEs,
+    price: BUNDLE_MAP['fractional-gm'].price,
     turnaround: 'Implementación presencial a la medida',
     audience: 'Construcción Operativa Presencial Multi-Cuadrilla',
-    bricksIncluded: 'Ancla Empresarial · Acompañamiento en Sitio + ERP y Despliegue de Liderazgo',
+    bricksIncluded: BUNDLE_MAP['fractional-gm'].bricksIncludedEs,
     highlights: [
       'Observación directa en campo, estudio y mesa de presupuestos',
       'Arquitectura personalizada de ERP, CRM y costeo en QBO',

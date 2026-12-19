@@ -31,7 +31,11 @@ export const SITE_CONFIG = {
  * whenever VITE_NOTIFICATION_WEBHOOK_URL is configured.
  */
 export async function triggerSubmissionWebhook(
-  eventType: 'launchpad_intake' | 'positioning_01_intake' | 'partner_application',
+  eventType:
+    | 'launchpad_intake'
+    | 'positioning_01_intake'
+    | 'partner_application'
+    | 'invoice_requested',
   payload: Record<string, unknown>
 ): Promise<void> {
   const url = SITE_CONFIG.notificationWebhookUrl;

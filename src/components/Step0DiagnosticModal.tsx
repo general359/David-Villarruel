@@ -244,7 +244,7 @@ export function Step0DiagnosticModal({
     }
   };
 
-  const runDeliverableGeneration = async (snapshotForm: FormState) => {
+  const runDeliverableGeneration = async (snapshotForm: FormState, submissionId: string) => {
     setGeneratingDeliverable(true);
     setDeliverableError(null);
     try {
@@ -267,6 +267,29 @@ export function Step0DiagnosticModal({
         q8Goal: snapshotForm.q8Goal.trim(),
       });
       setDeliverable(result);
+
+      const deliverableId = generateSafeId('deliv');
+      const delivPath = `deliverables/${deliverableId}`;
+      try {
+        await setDoc(doc(db, 'deliverables', deliverableId), {
+          submissionId,
+          kind: 'launchpad' as const,
+          lang: result.lang,
+          businessName: snapshotForm.businessName.trim().slice(0, 140),
+          fullName: snapshotForm.fullName.trim().slice(0, 120),
+          email: snapshotForm.email.trim().slice(0, 160),
+          deliverable: result.deliverable as unknown as Record<string, unknown>,
+          status: 'draft' as const,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (persistErr) {
+        try {
+          handleFirestoreError(persistErr, OperationType.CREATE, delivPath);
+        } catch {
+          // Non-blocking: deliverable is still rendered for the client
+        }
+      }
     } catch (err) {
       setDeliverableError(
         err instanceof Error
@@ -323,7 +346,7 @@ export function Step0DiagnosticModal({
         email: payload.email,
       });
       setSubmittedId(submissionId);
-      void runDeliverableGeneration(form);
+      void runDeliverableGeneration(form, submissionId);
     } catch (err) {
       try {
         handleFirestoreError(err, OperationType.CREATE, path);
@@ -506,7 +529,7 @@ export function Step0DiagnosticModal({
                     <p className="text-xs text-[#2B2F36]">{deliverableError}</p>
                     <button
                       type="button"
-                      onClick={() => void runDeliverableGeneration(form)}
+                      onClick={() => submittedId && void runDeliverableGeneration(form, submittedId)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2B2F36] text-[#F4F1EA] font-mono text-xs hover:bg-[#1e2126]"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
@@ -585,7 +608,18 @@ export function Step0DiagnosticModal({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setInvoiceRequested(true)}
+                        onClick={() => {
+                          if (!invoiceRequested && submittedId) {
+                            void triggerSubmissionWebhook('invoice_requested', {
+                              submissionId: submittedId,
+                              fullName: form.fullName.trim(),
+                              businessName: form.businessName.trim(),
+                              email: form.email.trim(),
+                              phone: form.phone.trim(),
+                            });
+                          }
+                          setInvoiceRequested(true);
+                        }}
                         className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#C85A28] text-[#FAF8F4] text-xs font-semibold hover:bg-[#AF4C1F] transition-colors"
                       >
                         <CreditCard className="w-3.5 h-3.5" />

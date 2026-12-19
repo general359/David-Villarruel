@@ -190,6 +190,58 @@
         "updatedAt"
       ]
     },
+    "Deliverable": {
+      "title": "Deliverable",
+      "description": "Persisted AI-generated Launchpad Spiral Diagnostic Roadmap or 01. Positioning Charter linked to a client submission.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["launchpad", "positioning"]
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["en", "es"]
+        },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "deliverable": {
+          "type": "object",
+          "description": "Structured Launchpad Roadmap or 01. Positioning Charter payload"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "released"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "submissionId",
+        "kind",
+        "lang",
+        "businessName",
+        "fullName",
+        "email",
+        "deliverable",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "AdminUser": {
       "title": "AdminUser",
       "description": "Authorized Sorted Ventures admin user record.",
@@ -205,15 +257,19 @@
   "firestore": {
     "/diagnosticSubmissions/{submissionId}": {
       "schema": { "$ref": "#/entities/DiagnosticSubmission" },
-      "description": "Step 0 Gateway Diagnostic submissions; publicly creatable with strict validation, readable/updatable strictly by verified admins."
+      "description": "Launchpad Diagnostic submissions; publicly creatable with strict validation, readable/updatable strictly by verified admins."
     },
     "/step1Intakes/{intakeId}": {
       "schema": { "$ref": "#/entities/Step1Intake" },
-      "description": "Module 1 (Step 1) Ideal Customer & Value Proposition client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+      "description": "01. Positioning client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
     },
     "/partnerApplications/{applicationId}": {
       "schema": { "$ref": "#/entities/PartnerApplication" },
       "description": "Local VIP partner ecosystem applications; publicly creatable with strict validation, readable/updatable strictly by verified admins."
+    },
+    "/deliverables/{deliverableId}": {
+      "schema": { "$ref": "#/entities/Deliverable" },
+      "description": "Generated Launchpad and 01. Positioning deliverables; publicly creatable as draft with strict bounds for testing, readable/updatable/deletable strictly by verified admins."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

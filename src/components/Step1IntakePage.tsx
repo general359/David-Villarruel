@@ -309,7 +309,7 @@ export function Step1IntakePage({ initialParams, onReturnHome }: Step1IntakePage
     return Object.keys(next).length === 0;
   };
 
-  const runPositioningGeneration = async (snapshot: PositioningFormState) => {
+  const runPositioningGeneration = async (snapshot: PositioningFormState, intakeId: string) => {
     setGeneratingDeliverable(true);
     setDeliverableError(null);
     try {
@@ -329,6 +329,29 @@ export function Step1IntakePage({ initialParams, onReturnHome }: Step1IntakePage
         q7AntiAvatarOther: snapshot.q7AntiAvatarOther.trim(),
       });
       setDeliverable(result);
+
+      const deliverableId = generateSafeId('deliv');
+      const delivPath = `deliverables/${deliverableId}`;
+      try {
+        await setDoc(doc(db, 'deliverables', deliverableId), {
+          submissionId: intakeId,
+          kind: 'positioning' as const,
+          lang: result.lang,
+          businessName: snapshot.businessName.trim().slice(0, 140),
+          fullName: snapshot.fullName.trim().slice(0, 120),
+          email: snapshot.email.trim().slice(0, 160),
+          deliverable: result.deliverable as unknown as Record<string, unknown>,
+          status: 'draft' as const,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (persistErr) {
+        try {
+          handleFirestoreError(persistErr, OperationType.CREATE, delivPath);
+        } catch {
+          // Non-blocking: deliverable is still displayed to the client
+        }
+      }
     } catch (err) {
       setDeliverableError(
         err instanceof Error
@@ -398,7 +421,7 @@ export function Step1IntakePage({ initialParams, onReturnHome }: Step1IntakePage
       });
       setSubmittedId(intakeId);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      void runPositioningGeneration(form);
+      void runPositioningGeneration(form, intakeId);
     } catch (err) {
       try {
         handleFirestoreError(err, OperationType.CREATE, path);
@@ -508,7 +531,7 @@ export function Step1IntakePage({ initialParams, onReturnHome }: Step1IntakePage
                 <p className="text-xs text-[#2B2F36]">{deliverableError}</p>
                 <button
                   type="button"
-                  onClick={() => void runPositioningGeneration(form)}
+                  onClick={() => submittedId && void runPositioningGeneration(form, submittedId)}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2B2F36] text-[#F4F1EA] font-mono text-xs hover:bg-[#1e2126]"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />

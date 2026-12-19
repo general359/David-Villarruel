@@ -1,3 +1,5 @@
+import { BUNDLE_MAP, SHARED_PRESCRIBED_BUNDLE_OPTIONS } from '../config/bundles';
+
 export type SpiralBlockId = 'identity' | 'curate' | 'cashflow' | 'ownership';
 
 export interface SpiralBrick {
@@ -434,11 +436,11 @@ export const PRICING_TIERS: PricingTier[] = [
   {
     id: 'profit-quoting',
     tierLabel: 'Tier 2 · Better',
-    name: 'Profit & Quoting Engine',
-    price: '$795',
+    name: BUNDLE_MAP['profit-quoting'].name,
+    price: BUNDLE_MAP['profit-quoting'].price,
     turnaround: '5–7 business days · Flat-fee upfront',
     audience: 'For Solo Operators Bleeding Margin',
-    bricksIncluded: '01. Positioning · 02. Menu · 04. Systems · 05. Pricing',
+    bricksIncluded: BUNDLE_MAP['profit-quoting'].bricksIncluded,
     highlights: [
       '01. Positioning — Strategic Charter & Anti-Avatar Red Flag Filter',
       '02. Menu — Good / Better / Best Turnkey Tiers with Scope Fences',
@@ -450,11 +452,11 @@ export const PRICING_TIERS: PricingTier[] = [
   {
     id: 'business-in-a-box',
     tierLabel: 'Tier 3 · Best · Most Popular',
-    name: 'Business-in-a-Box',
-    price: '$1,495',
+    name: BUNDLE_MAP['business-in-a-box'].name,
+    price: BUNDLE_MAP['business-in-a-box'].price,
     turnaround: '5–10 business days · Full operational turnkey',
     audience: 'Complete Turnkey System for Independent Pros',
-    bricksIncluded: 'All 4 Blocks (Bricks 01–08) + VIP Partner Handoffs + Horizon',
+    bricksIncluded: BUNDLE_MAP['business-in-a-box'].bricksIncluded,
     highlights: [
       'Block 1: Identity — 01. Positioning & 02. Menu',
       'Block 2: Curate — 03. Journey & 04. Systems',
@@ -467,11 +469,11 @@ export const PRICING_TIERS: PricingTier[] = [
   {
     id: 'b2b-scaling',
     tierLabel: 'Trade & Service Shops · 2–3 Crews',
-    name: 'B2B Commercial Scaling Sprint',
-    price: '$2,495',
+    name: BUNDLE_MAP['b2b-scaling'].name,
+    price: BUNDLE_MAP['b2b-scaling'].price,
     turnaround: '7–10 business days · Built for $500k–$2M shops',
     audience: 'For Multi-Crew Shops Fixing Estimator & Margin Drift',
-    bricksIncluded: '02. Menu · 04. Systems · 05. Pricing (QBO 5-Filter Audit) · 08. Scorecard (3-Lens Adaptive) + Horizon',
+    bricksIncluded: BUNDLE_MAP['b2b-scaling'].bricksIncluded,
     highlights: [
       '02. Menu — Commercial & Recurring B2B Maintenance Tiers',
       '04. Systems — Crew-Ready Laminated Field SOPs & Day-One Hire Guide',
@@ -483,11 +485,11 @@ export const PRICING_TIERS: PricingTier[] = [
   {
     id: 'fractional-gm',
     tierLabel: 'Decoy Anchor · Multi-Crew',
-    name: 'On-Site Fractional GM Overhaul',
-    price: '$5,500+',
+    name: BUNDLE_MAP['fractional-gm'].name,
+    price: BUNDLE_MAP['fractional-gm'].price,
     turnaround: 'Custom multi-week on-site engagement',
     audience: 'Multi-Crew Custom Operational Buildout',
-    bricksIncluded: 'Decoy Anchor · In-Person Shadowing + Custom ERP & Leadership Rollout',
+    bricksIncluded: BUNDLE_MAP['fractional-gm'].bricksIncluded,
     highlights: [
       'On-site field crew, studio, and estimating desk shadowing',
       'Custom ERP, CRM, and QBO job-costing workflow architecture',
@@ -660,11 +662,4 @@ export const POSITIONING_ANTI_AVATAR_FLAGS = [
   'Unprepared site / space or liability red flags',
 ];
 
-export const PRESCRIBED_BUNDLE_OPTIONS = [
-  'Undecided / In Triage',
-  'Single Brick ($250)',
-  'Profit & Quoting Engine ($795)',
-  'Business-in-a-Box ($1,495)',
-  'B2B Commercial Scaling Sprint ($2,495)',
-  'On-Site Fractional GM Overhaul ($5,500+)',
-];
+export const PRESCRIBED_BUNDLE_OPTIONS = SHARED_PRESCRIBED_BUNDLE_OPTIONS;

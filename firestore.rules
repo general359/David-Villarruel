@@ -58,7 +58,7 @@ service cloud.firestore {
         isBoundedString(item.whyHighProfit, 2, 500);
     }
 
-    // Validation Blueprint: DiagnosticSubmission (Step 0)
+    // Validation Blueprint: DiagnosticSubmission (Launchpad)
     function isValidDiagnosticSubmission(data) {
       return data.keys().hasAll([
           'fullName', 'businessName', 'industry', 'revenueTier', 'email', 'phone',
@@ -112,7 +112,7 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // Validation Blueprint: Step1Intake (Module 1: Ideal Customer & Value Proposition)
+    // Validation Blueprint: Step1Intake (01. Positioning)
     function isValidStep1Intake(data) {
       return data.keys().hasAll([
           'fullName', 'businessName', 'email', 'oneLineSummary',
@@ -137,6 +137,8 @@ service cloud.firestore {
         data.q3BuyerProfiles.size() >= 1 &&
         data.q3BuyerProfiles.size() <= 3 &&
         isValidBuyerProfile(data.q3BuyerProfiles[0]) &&
+        (data.q3BuyerProfiles.size() < 2 || isValidBuyerProfile(data.q3BuyerProfiles[1])) &&
+        (data.q3BuyerProfiles.size() < 3 || isValidBuyerProfile(data.q3BuyerProfiles[2])) &&
         isBoundedStringList(data.q4PainsSelected, 10) &&
         (!('q4PainsOther' in data) || isBoundedString(data.q4PainsOther, 0, 1000)) &&
         isBoundedString(data.q5DreamState, 5, 2000) &&
@@ -179,6 +181,30 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // Validation Blueprint: Deliverable (Persisted Launchpad / 01. Positioning Outputs)
+    function isValidDeliverable(data) {
+      return data.keys().hasAll([
+          'submissionId', 'kind', 'lang', 'businessName', 'fullName',
+          'email', 'deliverable', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'submissionId', 'kind', 'lang', 'businessName', 'fullName',
+          'email', 'deliverable', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.submissionId) &&
+        data.kind in ['launchpad', 'positioning'] &&
+        data.lang in ['en', 'es'] &&
+        isBoundedString(data.businessName, 1, 140) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isValidEmail(data.email) &&
+        data.deliverable is map &&
+        data.deliverable.keys().size() >= 1 &&
+        data.deliverable.keys().size() <= 15 &&
+        data.status in ['draft', 'released'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Validation Blueprint: AdminUser
     function isValidAdminUser(data) {
       return data.keys().hasAll(['email', 'role', 'createdAt']) &&
@@ -188,7 +214,7 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
-    // Collection 1: Step 0 Gateway Diagnostic Submissions (PII Isolated)
+    // Collection 1: Launchpad Diagnostic Submissions (PII Isolated)
     match /diagnosticSubmissions/{submissionId} {
       allow get: if isVerifiedUser() && isValidId(submissionId) && isAdmin();
       allow list: if isVerifiedUser() && isAdmin();
@@ -225,7 +251,7 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(submissionId) && isAdmin();
     }
 
-    // Collection 2: Module 1 (Step 1) Client Intakes (PII Isolated)
+    // Collection 2: 01. Positioning Client Intakes (PII Isolated)
     match /step1Intakes/{intakeId} {
       allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
       allow list: if isVerifiedUser() && isAdmin();
@@ -270,7 +296,29 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(applicationId) && isAdmin();
     }
 
-    // Collection 4: Trusted Admin Allowlist
+    // Collection 4: Persisted AI Deliverables (PII Isolated; Public Draft Create for Open Testing)
+    match /deliverables/{deliverableId} {
+      allow get: if isVerifiedUser() && isValidId(deliverableId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isValidId(deliverableId) &&
+        isValidDeliverable(incoming()) &&
+        incoming().status == 'draft' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(deliverableId) &&
+        isValidDeliverable(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliverable', 'lang', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(deliverableId) && isAdmin();
+    }
+
+    // Collection 5: Trusted Admin Allowlist
     match /admins/{adminId} {
       allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
       allow list: if isVerifiedUser() && isAdmin();

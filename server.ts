@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { formatBundlesForAIPrompt } from './src/config/bundles.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -208,11 +209,8 @@ You execute Launchpad ($195 Spiral Diagnostic Roadmap) using the official Inside
 - Block 4: Ownership (07. Protection [Parallel VIP Partner Handoffs], 08. Scorecard)
 - Outer Ring: Horizon (12-Month Graduation Close)
 
-Flat-Fee Bundles you can prescribe:
-- Single Brick ($250): Any 1 brick (01–08)
-- Profit & Quoting Engine ($795): 02. Menu + 05. Pricing + 06. Connecting
-- Business-in-a-Box ($1,495): All 8 Bricks (01–08) + Horizon
-- B2B Commercial Scaling Sprint ($2,495): Multi-crew trade shop overhaul (01–08 + crew SOPs & QuickBooks costing)
+Flat-Fee Bundles you can prescribe (ONLY use these exact names, prices, and included bricks):
+${formatBundlesForAIPrompt()}
 
 Rules:
 - ${langDirective}
