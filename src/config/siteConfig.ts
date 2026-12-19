@@ -1,0 +1,52 @@
+/**
+ * Sorted Ventures — Central Site & Integration Configuration
+ * Update these values with your live checkout, calendar, webhook, and contact details.
+ */
+
+export const SITE_CONFIG = {
+  brandName: 'Sorted Ventures',
+  tagline: 'Operational chaos into a lucrative roadmap.',
+  metroArea: 'Your Local Metro Area (Nationwide Remote for Sprints)',
+
+  // Easy allowlist for primary admin + future co-founders/analysts
+  adminAllowlistEmails: ['villarruel.a.david@gmail.com'],
+
+  // External booking, payment & webhook hooks (optional VITE_ env overrides supported)
+  gatewayCheckoutUrl:
+    (import.meta.env.VITE_LAUNCHPAD_CHECKOUT_URL as string | undefined) ||
+    (import.meta.env.VITE_GATEWAY_CHECKOUT_URL as string | undefined) ||
+    '',
+  bookingCalendarUrl: (import.meta.env.VITE_BOOKING_CALENDAR_URL as string | undefined) || '',
+  notificationWebhookUrl: (import.meta.env.VITE_NOTIFICATION_WEBHOOK_URL as string | undefined) || '',
+
+  // Official contact & social links
+  contactEmail: 'hello@sortedventures.com',
+  contactPhone: '(555) 014-8920',
+  linkedinUrl: 'https://linkedin.com',
+  instagramUrl: 'https://instagram.com',
+} as const;
+
+/**
+ * Fires a non-blocking webhook alert (e.g., Zapier / Make / Slack / Email automation)
+ * whenever VITE_NOTIFICATION_WEBHOOK_URL is configured.
+ */
+export async function triggerSubmissionWebhook(
+  eventType: 'launchpad_intake' | 'positioning_01_intake' | 'partner_application',
+  payload: Record<string, unknown>
+): Promise<void> {
+  const url = SITE_CONFIG.notificationWebhookUrl;
+  if (!url) return;
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: eventType,
+        timestamp: new Date().toISOString(),
+        data: payload,
+      }),
+    });
+  } catch {
+    // Non-blocking alert: never interrupt client submission UX if webhook fails
+  }
+}

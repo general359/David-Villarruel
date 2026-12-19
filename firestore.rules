@@ -1,0 +1,291 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'villarruel.a.david@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxItems) {
+      return arr is list &&
+        arr.size() <= maxItems &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 200));
+    }
+
+    function isValidBuyerProfile(item) {
+      return item is map &&
+        item.keys().hasAll(['whoWritesCheck', 'trigger', 'whyHighProfit']) &&
+        item.keys().hasOnly(['whoWritesCheck', 'trigger', 'whyHighProfit']) &&
+        isBoundedString(item.whoWritesCheck, 2, 300) &&
+        isBoundedString(item.trigger, 2, 500) &&
+        isBoundedString(item.whyHighProfit, 2, 500);
+    }
+
+    // Validation Blueprint: DiagnosticSubmission (Step 0)
+    function isValidDiagnosticSubmission(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'industry', 'revenueTier', 'email', 'phone',
+          'q1WhoPays', 'q2WhyPickYou', 'q3FindAndBook', 'q4Communication',
+          'q5HowPaid', 'q6ToolsAndWork', 'q7HelpAndMoney', 'q8Goal',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'industry', 'revenueTier', 'teamSize',
+          'webOrSocial', 'referralSource', 'email', 'phone',
+          'q1WhoPays', 'q2WhyPickYou', 'q3FindAndBook', 'q4Communication',
+          'q5HowPaid', 'q6ToolsAndWork', 'q7HelpAndMoney', 'q8Goal',
+          'preferredCallWindow', 'status', 'prescribedBundle', 'redZoneModules',
+          'amountPaid', 'roadmapDeliveredAt', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.businessName, 1, 140) &&
+        isBoundedString(data.industry, 2, 120) &&
+        data.revenueTier in ['Solo Operator', '$100k–$500k', '$500k–$2M+'] &&
+        (!('teamSize' in data) || data.teamSize in ['Solo', '1–2 Helpers', '2–3+ Crews']) &&
+        (!('webOrSocial' in data) || isBoundedString(data.webOrSocial, 0, 200)) &&
+        (!('referralSource' in data) || data.referralSource in ['Partner Referral', 'Sorted Alumni', 'Social Media', 'Search / Direct', 'Other']) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.phone, 7, 40) &&
+        isBoundedString(data.q1WhoPays, 5, 2000) &&
+        isBoundedString(data.q2WhyPickYou, 5, 2000) &&
+        isBoundedString(data.q3FindAndBook, 5, 2000) &&
+        isBoundedString(data.q4Communication, 5, 2000) &&
+        isBoundedString(data.q5HowPaid, 5, 2000) &&
+        isBoundedString(data.q6ToolsAndWork, 5, 2000) &&
+        isBoundedString(data.q7HelpAndMoney, 5, 2000) &&
+        isBoundedString(data.q8Goal, 5, 2000) &&
+        (!('preferredCallWindow' in data) || isBoundedString(data.preferredCallWindow, 0, 120)) &&
+        (!('prescribedBundle' in data) || isBoundedString(data.prescribedBundle, 0, 120)) &&
+        (!('redZoneModules' in data) || isBoundedStringList(data.redZoneModules, 8)) &&
+        (!('amountPaid' in data) || (data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 100000)) &&
+        (!('roadmapDeliveredAt' in data) || isBoundedString(data.roadmapDeliveredAt, 0, 40)) &&
+        (!('adminNotes' in data) || isBoundedString(data.adminNotes, 0, 2000)) &&
+        data.status in [
+          'New',
+          'Paid $195',
+          'Call Scheduled',
+          'Roadmap Delivered',
+          'Upgraded / In Build',
+          'Graduated (Alumni)',
+          'Archived',
+          'Reviewed',
+          'Upgraded'
+        ] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Step1Intake (Module 1: Ideal Customer & Value Proposition)
+    function isValidStep1Intake(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'email', 'oneLineSummary',
+          'q1CoreFocus', 'q2CommodityTrap', 'q3BuyerProfiles',
+          'q4PainsSelected', 'q5DreamState', 'q6SignatureStandard',
+          'q7AntiAvatarSelected', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'email', 'oneLineSummary',
+          'q1CoreFocus', 'q2CommodityTrap', 'q3BuyerProfiles',
+          'q4PainsSelected', 'q4PainsOther', 'q5DreamState', 'q6SignatureStandard',
+          'q7AntiAvatarSelected', 'q7AntiAvatarOther',
+          'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.businessName, 1, 140) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.oneLineSummary, 5, 300) &&
+        isBoundedString(data.q1CoreFocus, 5, 2000) &&
+        isBoundedString(data.q2CommodityTrap, 5, 2000) &&
+        data.q3BuyerProfiles is list &&
+        data.q3BuyerProfiles.size() >= 1 &&
+        data.q3BuyerProfiles.size() <= 3 &&
+        isValidBuyerProfile(data.q3BuyerProfiles[0]) &&
+        isBoundedStringList(data.q4PainsSelected, 10) &&
+        (!('q4PainsOther' in data) || isBoundedString(data.q4PainsOther, 0, 1000)) &&
+        isBoundedString(data.q5DreamState, 5, 2000) &&
+        isBoundedString(data.q6SignatureStandard, 5, 2000) &&
+        isBoundedStringList(data.q7AntiAvatarSelected, 10) &&
+        (!('q7AntiAvatarOther' in data) || isBoundedString(data.q7AntiAvatarOther, 0, 1000)) &&
+        (!('adminNotes' in data) || isBoundedString(data.adminNotes, 0, 2000)) &&
+        data.status in ['New', 'In Synthesis', 'Charter Delivered', 'Approved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PartnerApplication
+    function isValidPartnerApplication(data) {
+      return data.keys().hasAll([
+          'fullName', 'firmName', 'specialty', 'serviceArea', 'email', 'phone',
+          'notes', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'firmName', 'specialty', 'serviceArea', 'email', 'phone',
+          'notes', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.firmName, 2, 140) &&
+        data.specialty in [
+          'Business Attorney',
+          'Commercial Insurance Broker',
+          'CPA / Bookkeeper',
+          'Digital Marketer / Web Partner',
+          'Commercial Printer',
+          'Construction-Specialized CPA',
+          'Other Trade Advisor'
+        ] &&
+        isBoundedString(data.serviceArea, 2, 140) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.phone, 7, 40) &&
+        isBoundedString(data.notes, 5, 1500) &&
+        data.status in ['New', 'Vetting', 'Approved', 'Declined'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AdminUser
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        isValidEmail(data.email) &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    // Collection 1: Step 0 Gateway Diagnostic Submissions (PII Isolated)
+    match /diagnosticSubmissions/{submissionId} {
+      allow get: if isVerifiedUser() && isValidId(submissionId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      // Public intake create: strict schema, status='New', no admin-only fields, server timestamps
+      allow create: if isValidId(submissionId) &&
+        isValidDiagnosticSubmission(incoming()) &&
+        incoming().status == 'New' &&
+        !('adminNotes' in incoming()) &&
+        !('prescribedBundle' in incoming()) &&
+        !('redZoneModules' in incoming()) &&
+        !('amountPaid' in incoming()) &&
+        !('roadmapDeliveredAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      // Action-based update strictly by verified admin; client responses and createdAt remain immutable
+      allow update: if isVerifiedUser() &&
+        isValidId(submissionId) &&
+        isValidDiagnosticSubmission(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'prescribedBundle',
+          'redZoneModules',
+          'amountPaid',
+          'roadmapDeliveredAt',
+          'adminNotes',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(submissionId) && isAdmin();
+    }
+
+    // Collection 2: Module 1 (Step 1) Client Intakes (PII Isolated)
+    match /step1Intakes/{intakeId} {
+      allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isValidId(intakeId) &&
+        isValidStep1Intake(incoming()) &&
+        incoming().status == 'New' &&
+        !('adminNotes' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(intakeId) &&
+        isValidStep1Intake(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+    }
+
+    // Collection 3: VIP Local Partner Applications (PII Isolated)
+    match /partnerApplications/{applicationId} {
+      allow get: if isVerifiedUser() && isValidId(applicationId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isValidId(applicationId) &&
+        isValidPartnerApplication(incoming()) &&
+        incoming().status == 'New' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(applicationId) &&
+        isValidPartnerApplication(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(applicationId) && isAdmin();
+    }
+
+    // Collection 4: Trusted Admin Allowlist
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isVerifiedUser() && isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']) &&
+        isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(adminId) && isAdmin();
+    }
+  }
+}

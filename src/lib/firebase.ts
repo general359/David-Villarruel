@@ -1,0 +1,350 @@
+import { initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { doc, getDocFromServer, getFirestore, Timestamp } from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+import { SITE_CONFIG } from '../config/siteConfig';
+
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+export const googleProvider = new GoogleAuthProvider();
+
+export const ADMIN_ALLOWLIST_EMAILS = SITE_CONFIG.adminAllowlistEmails;
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+void testConnection();
+
+export function generateSafeId(prefix: string): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/[^a-zA-Z0-9_-]/g, '')
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}_${rand}`.slice(0, 64);
+}
+
+export type DiagnosticStatus =
+  | 'New'
+  | 'Paid $195'
+  | 'Call Scheduled'
+  | 'Roadmap Delivered'
+  | 'Upgraded / In Build'
+  | 'Graduated (Alumni)'
+  | 'Archived';
+
+export type PositioningStatus = 'New' | 'In Synthesis' | 'Charter Delivered' | 'Approved';
+export type RevenueTier = 'Solo Operator' | '$100k–$500k' | '$500k–$2M+';
+export type TeamSize = 'Solo' | '1–2 Helpers' | '2–3+ Crews';
+export type ReferralSource =
+  | 'Partner Referral'
+  | 'Sorted Alumni'
+  | 'Social Media'
+  | 'Search / Direct'
+  | 'Other';
+
+export type PartnerSpecialty =
+  | 'Business Attorney'
+  | 'Commercial Insurance Broker'
+  | 'CPA / Bookkeeper'
+  | 'Digital Marketer / Web Partner'
+  | 'Commercial Printer'
+  | 'Other Trade Advisor';
+
+export type PartnerStatus = 'New' | 'Vetting' | 'Approved' | 'Declined';
+
+export interface LaunchpadSubmissionRecord {
+  id: string;
+  fullName: string;
+  businessName: string;
+  industry: string;
+  revenueTier: RevenueTier;
+  teamSize?: TeamSize;
+  webOrSocial?: string;
+  referralSource?: ReferralSource;
+  email: string;
+  phone: string;
+  q1WhoPays: string;
+  q2WhyPickYou: string;
+  q3FindAndBook: string;
+  q4Communication: string;
+  q5HowPaid: string;
+  q6ToolsAndWork: string;
+  q7HelpAndMoney: string;
+  q8Goal: string;
+  preferredCallWindow?: string;
+  status: DiagnosticStatus | 'Reviewed' | 'Upgraded';
+  prescribedBundle?: string;
+  redZoneModules?: string[];
+  amountPaid?: number;
+  roadmapDeliveredAt?: string;
+  adminNotes?: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface IdealBuyerProfile {
+  whoWritesCheck: string;
+  trigger: string;
+  whyHighProfit: string;
+}
+
+export interface PositioningIntakeRecord {
+  id: string;
+  fullName: string;
+  businessName: string;
+  email: string;
+  oneLineSummary: string;
+  q1CoreFocus: string;
+  q2CommodityTrap: string;
+  q3BuyerProfiles: IdealBuyerProfile[];
+  q4PainsSelected: string[];
+  q4PainsOther?: string;
+  q5DreamState: string;
+  q6SignatureStandard: string;
+  q7AntiAvatarSelected: string[];
+  q7AntiAvatarOther?: string;
+  status: PositioningStatus;
+  adminNotes?: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface PartnerApplicationRecord {
+  id: string;
+  fullName: string;
+  firmName: string;
+  specialty: PartnerSpecialty | 'Construction-Specialized CPA';
+  serviceArea: string;
+  email: string;
+  phone: string;
+  notes: string;
+  status: PartnerStatus;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+/**
+ * Formats a Launchpad submission wrapped in the Sorted Ventures — Launchpad AI prompt.
+ */
+export function formatLaunchpadForAI(data: LaunchpadSubmissionRecord): string {
+  return [
+    'Sorted Ventures — Launchpad',
+    'You are an elite Sorted Ventures operational consultant executing Launchpad ($195 Spiral Diagnostic Roadmap) using the Inside-Out 4-Block Architecture:',
+    '- Block 1: Identity (01. Positioning, 02. Menu)',
+    '- Block 2: Curate (03. Journey, 04. Systems)',
+    '- Block 3: Cashflow (05. Pricing, 06. Connecting)',
+    '- Block 4: Ownership (07. Protection [parallel], 08. Scorecard)',
+    '- Outer Ring: Horizon (12-Month Graduation Close)',
+    '',
+    'Below are the raw Launchpad intake answers from a skilled independent service provider or trade shop owner. Translate their plain-spoken answers into a sharp, zero-jargon, 1-Page Spiral Diagnostic Roadmap (if the client wrote in Spanish, write the client-facing roadmap in natural, plain-spoken Spanish) containing:',
+    '1. Discovered Buyer Segments & Current-State Operational Snapshot.',
+    '2. Top 1–2 Red-Zone Bottlenecks mapped to the exact Blocks & Bricks (01–08) — proving why internal bricks (01. Positioning through 05. Pricing) must lock in before external sales (06. Connecting).',
+    '3. Prescribed Flat-Fee Bundle (Profit & Quoting Engine $795, Business-in-a-Box $1,495, B2B Commercial Scaling Sprint $2,495, or Single Brick $250) + whether 07. Protection (VIP Partner Handoffs) should trigger immediately in parallel.',
+    '4. 30-Minute Review Call Triage Questions to confirm before kickoff.',
+    '',
+    '--- CLIENT RAW LAUNCHPAD ANSWERS ---',
+    `Operator: ${data.fullName}`,
+    `Business: ${data.businessName}`,
+    `Industry / Service: ${data.industry}`,
+    `Revenue Tier: ${data.revenueTier}`,
+    data.teamSize ? `Team Size: ${data.teamSize}` : null,
+    data.webOrSocial ? `Website / Social: ${data.webOrSocial}` : null,
+    data.referralSource ? `How They Found Us: ${data.referralSource}` : null,
+    `Email: ${data.email}`,
+    `Phone / Text: ${data.phone}`,
+    data.preferredCallWindow ? `Preferred Call Window: ${data.preferredCallWindow}` : null,
+    '',
+    'Q1 — WHO PAYS YOU?',
+    data.q1WhoPays.trim(),
+    '',
+    'Q2 — WHY DO THEY PICK YOU?',
+    data.q2WhyPickYou.trim(),
+    '',
+    'Q3 — HOW DO THEY FIND AND BOOK YOU?',
+    data.q3FindAndBook.trim(),
+    '',
+    'Q4 — HOW DO YOU COMMUNICATE OUTSIDE THE JOB?',
+    data.q4Communication.trim(),
+    '',
+    'Q5 — HOW DO YOU GET PAID?',
+    data.q5HowPaid.trim(),
+    '',
+    'Q6 — WHAT TOOLS AND DAILY WORK KEEP THE DOORS OPEN?',
+    data.q6ToolsAndWork.trim(),
+    '',
+    'Q7 — WHO HELPS YOU AND WHERE DOES THE MONEY GO?',
+    data.q7HelpAndMoney.trim(),
+    '',
+    'Q8 — WHAT IS YOUR #1 GOAL FOR THE NEXT 6–12 MONTHS?',
+    data.q8Goal.trim(),
+  ]
+    .filter((line) => line !== null)
+    .join('\n');
+}
+
+/**
+ * Formats a 01. Positioning Intake wrapped in the Sorted Ventures — Block 1: Identity (01. Positioning) AI prompt.
+ */
+export function formatPositioningForAI(data: PositioningIntakeRecord): string {
+  const buyerLines = data.q3BuyerProfiles
+    .map(
+      (b, idx) =>
+        `Buyer Type ${idx + 1}:\n  - Who writes the check: ${b.whoWritesCheck.trim()}\n  - What triggers them to hire: ${b.trigger.trim()}\n  - Why highest-profit / lowest-stress: ${b.whyHighProfit.trim()}`
+    )
+    .join('\n');
+
+  const painsText = [
+    ...data.q4PainsSelected,
+    data.q4PainsOther?.trim() ? `Other: ${data.q4PainsOther.trim()}` : null,
+  ]
+    .filter(Boolean)
+    .join('; ');
+
+  const antiAvatarText = [
+    ...data.q7AntiAvatarSelected,
+    data.q7AntiAvatarOther?.trim() ? `Other: ${data.q7AntiAvatarOther.trim()}` : null,
+  ]
+    .filter(Boolean)
+    .join('; ');
+
+  return `Sorted Ventures — Block 1: Identity (01. Positioning)
+You are an elite Sorted Ventures operational consultant executing Block 1: Identity — 01. Positioning (grounded in Blue Ocean Strategy, Market Segmentation, and Value Proposition Design).
+
+Below are the raw 01. Positioning intake answers from an independent service provider. Translate their messy, conversational inputs into sharp, plain-spoken, executive-grade language (zero academic jargon; if the client answered in Spanish, deliver the 1-page client-facing Charter in natural, plain-spoken Spanish).
+
+Generate a clean, 1-page client-facing Strategic Positioning Charter containing:
+1. Specialist Identity Statement ("We specialize strictly in [Service] for [Ideal Buyer] who want [Outcome]").
+2. Segmented Value Promise Table: What We Do [X] -> Why They Value It [Y] (translating technical craft into emotional/financial Pain Relievers and Dream States for each target buyer type).
+3. Service Boundary Matrix: Two-column table of "What We DO" vs. "What We Officially DO NOT Do".
+4. Printable 5-Point Anti-Avatar Red Flag Checklist (phone-side filter) with the 2-Strike Rule (if a prospect hits 2 red flags, politely decline) + a 2-sentence polite decline script.
+5. Internal Consultant QA Box: Flag any missing data, pricing/positioning contradictions, or assumptions to verify before sending.
+
+--- CLIENT RAW 01. POSITIONING ANSWERS ---
+Client Name: ${data.fullName}
+Business Name: ${data.businessName}
+Email: ${data.email}
+1-Sentence Business Description: ${data.oneLineSummary.trim()}
+
+Q1 — CORE FOCUS (HIGHEST PROFIT, LOWEST HEADACHE):
+${data.q1CoreFocus.trim()}
+
+Q2 — COMMODITY TRAP (WHAT THEY SAY YES TO JUST TO STAY BUSY):
+${data.q2CommodityTrap.trim()}
+
+Q3 — IDEAL BUYER PROFILE(S):
+${buyerLines}
+
+Q4 — CUSTOMER PAINS & FEARS:
+${painsText || 'None specified'}
+
+Q5 — 10/10 DREAM STATE (WHY THEY BRAG ABOUT THEM):
+${data.q5DreamState.trim()}
+
+Q6 — NON-NEGOTIABLE SIGNATURE STANDARD (DIFFERENTIATION EDGE):
+${data.q6SignatureStandard.trim()}
+
+Q7 — ANTI-AVATAR (NIGHTMARE CLIENT FILTER):
+${antiAvatarText || 'None specified'}`;
+}
+
+export function buildPreFilledPositioningUrl(
+  lead: {
+    fullName: string;
+    businessName: string;
+    email: string;
+  },
+  lang: 'en' | 'es' = 'en'
+): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const params = new URLSearchParams({
+    name: lead.fullName,
+    business: lead.businessName,
+    email: lead.email,
+  });
+  if (lang === 'es') {
+    params.set('lang', 'es');
+  }
+  return `${origin}/#positioning?${params.toString()}`;
+}
+
+export function computeSevenDayExpiry(isoDate?: string): {
+  expiryLabel: string;
+  isExpired: boolean;
+  daysLeft: number;
+} | null {
+  if (!isoDate) return null;
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const expiry = new Date(parsed.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
+  return {
+    expiryLabel: expiry.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }),
+    isExpired: diffDays < 0,
+    daysLeft: diffDays,
+  };
+}

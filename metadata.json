@@ -1,0 +1,6 @@
+{
+  "name": "Sorted Ventures",
+  "description": "Operational discipline and flat-fee operational architecture for skilled independent operators and growing trade shops.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

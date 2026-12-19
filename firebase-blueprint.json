@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "DiagnosticSubmission": {
+      "title": "DiagnosticSubmission",
+      "description": "Step 0 Gateway Diagnostic questionnaire submission from a prospective independent service provider or trade shop owner.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "industry": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "revenueTier": {
+          "type": "string",
+          "enum": ["Solo Operator", "$100k–$500k", "$500k–$2M+"]
+        },
+        "teamSize": {
+          "type": "string",
+          "enum": ["Solo", "1–2 Helpers", "2–3+ Crews"]
+        },
+        "webOrSocial": { "type": "string", "maxLength": 200 },
+        "referralSource": {
+          "type": "string",
+          "enum": ["Partner Referral", "Sorted Alumni", "Social Media", "Search / Direct", "Other"]
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 40 },
+        "q1WhoPays": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2WhyPickYou": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3FindAndBook": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4Communication": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5HowPaid": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q6ToolsAndWork": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q7HelpAndMoney": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q8Goal": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "preferredCallWindow": { "type": "string", "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "New",
+            "Paid $195",
+            "Call Scheduled",
+            "Roadmap Delivered",
+            "Upgraded / In Build",
+            "Graduated (Alumni)",
+            "Archived",
+            "Reviewed",
+            "Upgraded"
+          ]
+        },
+        "prescribedBundle": { "type": "string", "maxLength": 120 },
+        "redZoneModules": {
+          "type": "array",
+          "description": "Up to 8 flagged Inside-Out Spiral module numbers (01-08)"
+        },
+        "amountPaid": { "type": "number" },
+        "roadmapDeliveredAt": { "type": "string", "maxLength": 40 },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "industry",
+        "revenueTier",
+        "email",
+        "phone",
+        "q1WhoPays",
+        "q2WhyPickYou",
+        "q3FindAndBook",
+        "q4Communication",
+        "q5HowPaid",
+        "q6ToolsAndWork",
+        "q7HelpAndMoney",
+        "q8Goal",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Step1Intake": {
+      "title": "Step1Intake",
+      "description": "Module 1 (Step 1): Ideal Customer & Value Proposition client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "oneLineSummary": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "q1CoreFocus": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2CommodityTrap": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3BuyerProfiles": {
+          "type": "array",
+          "description": "1 to 3 structured Ideal Buyer Profile objects (whoWritesCheck, trigger, whyHighProfit)"
+        },
+        "q4PainsSelected": {
+          "type": "array",
+          "description": "Selected customer pain checkboxes (max 10)"
+        },
+        "q4PainsOther": { "type": "string", "maxLength": 1000 },
+        "q5DreamState": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q6SignatureStandard": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q7AntiAvatarSelected": {
+          "type": "array",
+          "description": "Selected Anti-Avatar red flag checkboxes (max 10)"
+        },
+        "q7AntiAvatarOther": { "type": "string", "maxLength": 1000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Charter Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "oneLineSummary",
+        "q1CoreFocus",
+        "q2CommodityTrap",
+        "q3BuyerProfiles",
+        "q4PainsSelected",
+        "q5DreamState",
+        "q6SignatureStandard",
+        "q7AntiAvatarSelected",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerApplication": {
+      "title": "PartnerApplication",
+      "description": "Application from a vetted local attorney, commercial insurance broker, CPA/bookkeeper, digital marketer/web partner, or commercial printer.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "firmName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "specialty": {
+          "type": "string",
+          "enum": [
+            "Business Attorney",
+            "Commercial Insurance Broker",
+            "CPA / Bookkeeper",
+            "Digital Marketer / Web Partner",
+            "Commercial Printer",
+            "Construction-Specialized CPA",
+            "Other Trade Advisor"
+          ]
+        },
+        "serviceArea": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 40 },
+        "notes": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Vetting", "Approved", "Declined"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "firmName",
+        "specialty",
+        "serviceArea",
+        "email",
+        "phone",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Sorted Ventures admin user record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/diagnosticSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/DiagnosticSubmission" },
+      "description": "Step 0 Gateway Diagnostic submissions; publicly creatable with strict validation, readable/updatable strictly by verified admins."
+    },
+    "/step1Intakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/Step1Intake" },
+      "description": "Module 1 (Step 1) Ideal Customer & Value Proposition client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
+    "/partnerApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/PartnerApplication" },
+      "description": "Local VIP partner ecosystem applications; publicly creatable with strict validation, readable/updatable strictly by verified admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted allowlist of verified Sorted Ventures admin UIDs."
+    }
+  }
+}
