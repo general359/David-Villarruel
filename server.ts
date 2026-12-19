@@ -165,6 +165,131 @@ const POSITIONING_SCHEMA = {
   ],
 };
 
+const MENU_SCHEMA = {
+  type: 'object',
+  properties: {
+    documentTitle: { type: 'string' },
+    commodityKillList: { type: 'array', items: { type: 'string' } },
+    tiers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          tierLabel: { type: 'string' },
+          packageName: { type: 'string' },
+          idealFor: { type: 'string' },
+          inclusions: { type: 'array', items: { type: 'string' } },
+          scopeFence: { type: 'string' },
+        },
+        required: ['tierLabel', 'packageName', 'idealFor', 'inclusions', 'scopeFence'],
+      },
+    },
+    bespokeDecoyAnchor: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        positioningNote: { type: 'string' },
+        startingAnchor: { type: 'string' },
+      },
+      required: ['name', 'positioningNote', 'startingAnchor'],
+    },
+    recurringOffer: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        cadence: { type: 'string' },
+        valueHook: { type: 'string' },
+      },
+      required: ['name', 'cadence', 'valueHook'],
+    },
+    consultantQaFlags: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'documentTitle',
+    'commodityKillList',
+    'tiers',
+    'bespokeDecoyAnchor',
+    'recurringOffer',
+    'consultantQaFlags',
+  ],
+};
+
+const SYSTEMS_SCHEMA = {
+  type: 'object',
+  properties: {
+    documentTitle: { type: 'string' },
+    serviceStandardSummary: { type: 'string' },
+    phases: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          phaseLabel: { type: 'string' },
+          checklistItems: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['phaseLabel', 'checklistItems'],
+      },
+    },
+    closeoutAndReviewTrigger: { type: 'string' },
+    dayOneHireFieldGuide: { type: 'array', items: { type: 'string' } },
+    consultantQaFlags: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'documentTitle',
+    'serviceStandardSummary',
+    'phases',
+    'closeoutAndReviewTrigger',
+    'dayOneHireFieldGuide',
+    'consultantQaFlags',
+  ],
+};
+
+const PRICING_SCHEMA = {
+  type: 'object',
+  properties: {
+    documentTitle: { type: 'string' },
+    walkAwayMinimumFloor: { type: 'string' },
+    depositAndPaymentRule: { type: 'string' },
+    corePricingMatrix: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          tierOrItem: { type: 'string' },
+          scopeSummary: { type: 'string' },
+          multiplier: { type: 'string' },
+          targetGrossMargin: { type: 'string' },
+          pricingRule: { type: 'string' },
+        },
+        required: ['tierOrItem', 'scopeSummary', 'multiplier', 'targetGrossMargin', 'pricingRule'],
+      },
+    },
+    complexityMultipliers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          surcharge: { type: 'string' },
+          trigger: { type: 'string' },
+        },
+        required: ['label', 'surcharge', 'trigger'],
+      },
+    },
+    quickQuoteScript: { type: 'string' },
+    consultantQaFlags: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'documentTitle',
+    'walkAwayMinimumFloor',
+    'depositAndPaymentRule',
+    'corePricingMatrix',
+    'complexityMultipliers',
+    'quickQuoteScript',
+    'consultantQaFlags',
+  ],
+};
+
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
@@ -310,6 +435,156 @@ Rules:
   return { systemInstruction, userPrompt };
 }
 
+function buildMenuPrompt(raw: Record<string, unknown>, lang: 'en' | 'es'): {
+  systemInstruction: string;
+  userPrompt: string;
+} {
+  const fullName = cleanStr(raw.fullName, 120);
+  const businessName = cleanStr(raw.businessName, 140);
+  const q1 = cleanStr(raw.q1KeepServices, 2000);
+  const q2 = cleanStr(raw.q2KillList, 2000);
+  const q3 = cleanStr(raw.q3TierIdeas, 2000);
+  const q4 = cleanStr(raw.q4ScopeCreepFences, 2000);
+  const q5 = cleanStr(raw.q5DecoyAndRecurring, 2000);
+
+  const langDirective =
+    lang === 'es'
+      ? 'Write EVERY field value in sharp, plain-spoken, executive-grade Spanish (Español). Zero corporate fluff, zero academic jargon.'
+      : 'Write EVERY field value in sharp, plain-spoken, executive-grade English. Zero corporate fluff, zero academic jargon.';
+
+  const systemInstruction = `You are a senior operational architect at Sorted Ventures executing Block 1: Identity — 02. Menu.
+Translate the independent operator's raw intake answers into a sharp, printable, 1-page Tiered Productized Service Menu that eliminates custom quoting chaos and stops scope creep.
+
+Rules:
+- ${langDirective}
+- commodityKillList: 4–5 concrete low-margin custom tasks or nuisance jobs officially eliminated (80/20 trim).
+- tiers: Exactly 3 fixed-scope packages with tierLabel "${lang === 'es' ? 'Bueno / Mejor / Óptimo' : 'Good / Better / Best'}" (specifically one each for ${lang === 'es' ? 'Bueno, Mejor, Óptimo' : 'Good, Better, Best'}). Each tier must have a sharp packageName, idealFor, 3–5 concrete inclusions, and 1 unmistakable scopeFence blocking unpaid extras.
+- bespokeDecoyAnchor: 1 high-ticket custom/white-glove anchor package (name, positioningNote explaining how it makes the middle/top standard tiers feel like an obvious value, and startingAnchor grounded in their business without inventing fake past revenue).
+- recurringOffer: 1 continuity / maintenance offer (name, cadence, valueHook) that converts one-off buyers into predictable repeat cashflow.
+- consultantQaFlags: 2–3 internal QA checks for the Sorted Ventures operator to verify before final sign-off.`;
+
+  const userPrompt = [
+    `Client: ${fullName}`,
+    `Business: ${businessName}`,
+    '',
+    `Q1 Top Repeatable Services to Package: ${q1}`,
+    `Q2 80/20 Low-Margin Custom Tasks to Eliminate (Kill List): ${q2}`,
+    `Q3 Good / Better / Best Scope Differences: ${q3}`,
+    `Q4 Most Common Unpaid Extras / Scope-Creep Fences: ${q4}`,
+    `Q5 High-Ticket Bespoke Anchor & Recurring / Maintenance Idea: ${q5}`,
+  ].join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+function buildSystemsPrompt(raw: Record<string, unknown>, lang: 'en' | 'es'): {
+  systemInstruction: string;
+  userPrompt: string;
+} {
+  const fullName = cleanStr(raw.fullName, 120);
+  const businessName = cleanStr(raw.businessName, 140);
+  const q1 = cleanStr(raw.q1TargetService, 2000);
+  const q2 = cleanStr(raw.q2LoadoutPrep, 2000);
+  const q3 = cleanStr(raw.q3DeliveryRhythm, 2000);
+  const q4 = cleanStr(raw.q4FinalQaWalkaway, 2000);
+  const q5 = cleanStr(raw.q5DayOneHireRules, 2000);
+
+  const langDirective =
+    lang === 'es'
+      ? 'Write EVERY field value in sharp, plain-spoken, field-ready Spanish (Español). Zero corporate fluff, zero academic jargon.'
+      : 'Write EVERY field value in sharp, plain-spoken, field-ready English. Zero corporate fluff, zero academic jargon.';
+
+  const systemInstruction = `You are a senior operational architect at Sorted Ventures executing Block 2: Curate — 04. Systems.
+Translate the operator's raw intake into a crisp, laminated-sheet-ready 1-page Standard Operating Checklist & Day-One Hire Field Guide so anyone on the crew delivers the exact same 10/10 standard every time.
+
+Rules:
+- ${langDirective}
+- serviceStandardSummary: Crisp 1–2 sentence definition of the target service and what "10/10 done right" means.
+- phases: Exactly 3 phases in order:
+  1) "${lang === 'es' ? 'Fase 1: Carga y Preparación' : 'Phase 1: Loadout & Prep'}"
+  2) "${lang === 'es' ? 'Fase 2: Llegada y Ritmo de Ejecución' : 'Phase 2: Arrival & Battle Rhythm'}"
+  3) "${lang === 'es' ? 'Fase 3: Control Final y Cierre' : 'Phase 3: Final QA & Walkaway'}"
+  Each phase must have 4–6 concrete, action-verb checklistItems grounded in the client's actual tools, materials, site protection, and workflow.
+- closeoutAndReviewTrigger: Concrete 2-sentence closeout protocol covering photo proof, client walkthrough, final balance collection, and asking for the Google review on-site.
+- dayOneHireFieldGuide: 5 crisp, non-negotiable standards a new helper or crew member must follow on Day One without being reminded.
+- consultantQaFlags: 2–3 internal QA checks for the Sorted Ventures operator to verify before final sign-off.`;
+
+  const userPrompt = [
+    `Client: ${fullName}`,
+    `Business: ${businessName}`,
+    '',
+    `Q1 Core Service to Systematize: ${q1}`,
+    `Q2 Loadout / Prep Items Often Forgotten: ${q2}`,
+    `Q3 Arrival, Protection & Step-by-Step Delivery Rhythm: ${q3}`,
+    `Q4 Final Inspection, Cleanup, Photo Proof & Payment/Review Closeout: ${q4}`,
+    `Q5 Non-Negotiable Day-One Hire Standards: ${q5}`,
+  ].join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+function buildPricingPrompt(raw: Record<string, unknown>, lang: 'en' | 'es'): {
+  systemInstruction: string;
+  userPrompt: string;
+} {
+  const fullName = cleanStr(raw.fullName, 120);
+  const businessName = cleanStr(raw.businessName, 140);
+  const q1 = cleanStr(raw.q1DirectCosts, 2000);
+  const q2 = cleanStr(raw.q2TimeAndOverhead, 2000);
+  const q3 = cleanStr(raw.q3CurrentRatesAndFloor, 2000);
+  const q4 = cleanStr(raw.q4ComplexityTriggers, 2000);
+  const q5 = cleanStr(raw.q5DepositAndTerms, 2000);
+
+  const langDirective =
+    lang === 'es'
+      ? 'Write EVERY field value in sharp, plain-spoken, executive-grade Spanish (Español). Zero corporate fluff, zero academic jargon.'
+      : 'Write EVERY field value in sharp, plain-spoken, executive-grade English. Zero corporate fluff, zero academic jargon.';
+
+  const systemInstruction = `You are a senior operational architect at Sorted Ventures executing Block 3: Cashflow — 05. Pricing.
+Translate the operator's raw cost, time, margin, and complexity answers into a 1-page Flat-Rate Pricing & Complexity Quoting Engine targeting 50%+ gross margin with zero hourly haggling.
+
+Rules:
+- ${langDirective}
+- walkAwayMinimumFloor: Clear 1-sentence minimum job/visit floor grounded in their stated numbers and overhead so no small job loses money.
+- depositAndPaymentRule: Clear 1–2 sentence deposit %, booking lock rule, and final balance collection rule (zero Net-30 chasing).
+- corePricingMatrix: 3–4 rows covering their core flat-rate packages/items (each with tierOrItem, scopeSummary, multiplier such as "1.0x Base" / "1.35x" / "1.75x", targetGrossMargin such as "50%–55%+", and concrete pricingRule grounded in their direct costs and hours — never fabricate past revenue they didn't state).
+- complexityMultipliers: Exactly 3 explicit surcharge rows:
+  1) Rush / Short-Notice (<72h) with surcharge "+50%"
+  2) Heavy Prep / Restoration / Severe Condition with surcharge "+75%"
+  3) After-Hours / Weekend / Difficult Site Access with surcharge "+100%"
+  Each row must include concrete, observable triggers tailored to the client's trade/service.
+- quickQuoteScript: Confident 2–3 sentence flat-rate quoting script the operator can read or text verbatim without breaking down hourly labor or apologizing for the price.
+- consultantQaFlags: 2–3 internal QA checks (e.g., direct-cost math verification, hidden consumables, margin floor check) for the Sorted Ventures operator to verify before final sign-off.`;
+
+  const userPrompt = [
+    `Client: ${fullName}`,
+    `Business: ${businessName}`,
+    '',
+    `Q1 Direct Costs Per Job (Materials, Consumables, COI/Permits, Helper): ${q1}`,
+    `Q2 Time & Overhead (Prep, Travel, Delivery, Cleanup Hours): ${q2}`,
+    `Q3 Current Rates, 50%+ Gross Margin Target & Walk-Away Floor: ${q3}`,
+    `Q4 Complexity Triggers (Rush <72h, Heavy Prep, After-Hours, Difficult Site): ${q4}`,
+    `Q5 Deposit % & Final Balance Collection Rules: ${q5}`,
+  ].join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+type SupportedDeliverableKind = 'launchpad' | 'positioning' | 'menu' | 'systems' | 'pricing';
+
+function parseDeliverableKind(value: unknown): SupportedDeliverableKind | null {
+  if (
+    value === 'launchpad' ||
+    value === 'positioning' ||
+    value === 'menu' ||
+    value === 'systems' ||
+    value === 'pricing'
+  ) {
+    return value;
+  }
+  return null;
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
@@ -329,7 +604,7 @@ async function startServer() {
     }
 
     const body = req.body as Record<string, unknown> | undefined;
-    const kind = body?.kind === 'launchpad' || body?.kind === 'positioning' ? body.kind : null;
+    const kind = parseDeliverableKind(body?.kind);
     const lang: 'en' | 'es' = body?.lang === 'es' ? 'es' : 'en';
     const data = body?.data && typeof body.data === 'object' ? (body.data as Record<string, unknown>) : null;
 
@@ -355,12 +630,33 @@ async function startServer() {
     }
 
     try {
-      const { systemInstruction, userPrompt } =
-        kind === 'launchpad'
-          ? buildLaunchpadPrompt(data, lang)
-          : buildPositioningPrompt(data, lang);
+      let promptPair: { systemInstruction: string; userPrompt: string };
+      let schema: Record<string, unknown>;
 
-      const schema = kind === 'launchpad' ? LAUNCHPAD_SCHEMA : POSITIONING_SCHEMA;
+      switch (kind) {
+        case 'launchpad':
+          promptPair = buildLaunchpadPrompt(data, lang);
+          schema = LAUNCHPAD_SCHEMA;
+          break;
+        case 'positioning':
+          promptPair = buildPositioningPrompt(data, lang);
+          schema = POSITIONING_SCHEMA;
+          break;
+        case 'menu':
+          promptPair = buildMenuPrompt(data, lang);
+          schema = MENU_SCHEMA;
+          break;
+        case 'systems':
+          promptPair = buildSystemsPrompt(data, lang);
+          schema = SYSTEMS_SCHEMA;
+          break;
+        case 'pricing':
+          promptPair = buildPricingPrompt(data, lang);
+          schema = PRICING_SCHEMA;
+          break;
+      }
+
+      const { systemInstruction, userPrompt } = promptPair;
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',

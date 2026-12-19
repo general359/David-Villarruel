@@ -141,6 +141,129 @@
         "updatedAt"
       ]
     },
+    "MenuIntake": {
+      "title": "MenuIntake",
+      "description": "Block 1: Identity — 02. Menu client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "q1KeepServices": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2KillList": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3TierIdeas": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4ScopeCreepFences": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5DecoyAndRecurring": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Asset Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "q1KeepServices",
+        "q2KillList",
+        "q3TierIdeas",
+        "q4ScopeCreepFences",
+        "q5DecoyAndRecurring",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SystemsIntake": {
+      "title": "SystemsIntake",
+      "description": "Block 2: Curate — 04. Systems client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "q1TargetService": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2LoadoutPrep": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3DeliveryRhythm": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4FinalQaWalkaway": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5DayOneHireRules": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Asset Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "q1TargetService",
+        "q2LoadoutPrep",
+        "q3DeliveryRhythm",
+        "q4FinalQaWalkaway",
+        "q5DayOneHireRules",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PricingIntake": {
+      "title": "PricingIntake",
+      "description": "Block 3: Cashflow — 05. Pricing client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "q1DirectCosts": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2TimeAndOverhead": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3CurrentRatesAndFloor": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4ComplexityTriggers": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5DepositAndTerms": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Asset Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "q1DirectCosts",
+        "q2TimeAndOverhead",
+        "q3CurrentRatesAndFloor",
+        "q4ComplexityTriggers",
+        "q5DepositAndTerms",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "PartnerApplication": {
       "title": "PartnerApplication",
       "description": "Application from a vetted local attorney, commercial insurance broker, CPA/bookkeeper, digital marketer/web partner, or commercial printer.",
@@ -192,7 +315,7 @@
     },
     "Deliverable": {
       "title": "Deliverable",
-      "description": "Persisted AI-generated Launchpad Spiral Diagnostic Roadmap or 01. Positioning Charter linked to a client submission.",
+      "description": "Persisted AI-generated Launchpad, 01. Positioning, 02. Menu, 04. Systems, or 05. Pricing deliverable linked to a client submission.",
       "type": "object",
       "properties": {
         "submissionId": {
@@ -203,7 +326,7 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["launchpad", "positioning"]
+          "enum": ["launchpad", "positioning", "menu", "systems", "pricing"]
         },
         "lang": {
           "type": "string",
@@ -220,7 +343,7 @@
         },
         "deliverable": {
           "type": "object",
-          "description": "Structured Launchpad Roadmap or 01. Positioning Charter payload"
+          "description": "Structured Launchpad, Positioning, Menu, Systems, or Pricing deliverable payload"
         },
         "status": {
           "type": "string",
@@ -263,13 +386,25 @@
       "schema": { "$ref": "#/entities/Step1Intake" },
       "description": "01. Positioning client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
     },
+    "/menuIntakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/MenuIntake" },
+      "description": "02. Menu client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
+    "/systemsIntakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/SystemsIntake" },
+      "description": "04. Systems client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
+    "/pricingIntakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/PricingIntake" },
+      "description": "05. Pricing client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
     "/partnerApplications/{applicationId}": {
       "schema": { "$ref": "#/entities/PartnerApplication" },
       "description": "Local VIP partner ecosystem applications; publicly creatable with strict validation, readable/updatable strictly by verified admins."
     },
     "/deliverables/{deliverableId}": {
       "schema": { "$ref": "#/entities/Deliverable" },
-      "description": "Generated Launchpad and 01. Positioning deliverables; publicly creatable as draft with strict bounds for testing, readable/updatable/deletable strictly by verified admins."
+      "description": "Generated Launchpad, Positioning, Menu, Systems, and Pricing deliverables; publicly creatable as draft with strict bounds for testing, readable/updatable/deletable strictly by verified admins."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

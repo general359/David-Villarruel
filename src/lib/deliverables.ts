@@ -1,4 +1,4 @@
-import type { IdealBuyerProfile } from './firebase';
+import type { DeliverableKind, IdealBuyerProfile } from './firebase';
 import type { Lang } from './i18n';
 
 export interface LaunchpadBuyerSegment {
@@ -58,6 +58,73 @@ export interface PositioningDeliverable {
   consultantQaFlags: string[];
 }
 
+export interface MenuTierItem {
+  tierLabel: string;
+  packageName: string;
+  idealFor: string;
+  inclusions: string[];
+  scopeFence: string;
+}
+
+export interface MenuBespokeDecoy {
+  name: string;
+  positioningNote: string;
+  startingAnchor: string;
+}
+
+export interface MenuRecurringOffer {
+  name: string;
+  cadence: string;
+  valueHook: string;
+}
+
+export interface MenuDeliverable {
+  documentTitle: string;
+  commodityKillList: string[];
+  tiers: MenuTierItem[];
+  bespokeDecoyAnchor: MenuBespokeDecoy;
+  recurringOffer: MenuRecurringOffer;
+  consultantQaFlags: string[];
+}
+
+export interface SystemsPhase {
+  phaseLabel: string;
+  checklistItems: string[];
+}
+
+export interface SystemsDeliverable {
+  documentTitle: string;
+  serviceStandardSummary: string;
+  phases: SystemsPhase[];
+  closeoutAndReviewTrigger: string;
+  dayOneHireFieldGuide: string[];
+  consultantQaFlags: string[];
+}
+
+export interface PricingMatrixRow {
+  tierOrItem: string;
+  scopeSummary: string;
+  multiplier: string;
+  targetGrossMargin: string;
+  pricingRule: string;
+}
+
+export interface PricingComplexityMultiplier {
+  label: string;
+  surcharge: string;
+  trigger: string;
+}
+
+export interface PricingDeliverable {
+  documentTitle: string;
+  walkAwayMinimumFloor: string;
+  depositAndPaymentRule: string;
+  corePricingMatrix: PricingMatrixRow[];
+  complexityMultipliers: PricingComplexityMultiplier[];
+  quickQuoteScript: string;
+  consultantQaFlags: string[];
+}
+
 export interface LaunchpadInputPayload {
   fullName: string;
   businessName: string;
@@ -93,6 +160,46 @@ export interface PositioningInputPayload {
   q7AntiAvatarOther?: string;
 }
 
+export interface MenuInputPayload {
+  fullName: string;
+  businessName: string;
+  email?: string;
+  q1KeepServices: string;
+  q2KillList: string;
+  q3TierIdeas: string;
+  q4ScopeCreepFences: string;
+  q5DecoyAndRecurring: string;
+}
+
+export interface SystemsInputPayload {
+  fullName: string;
+  businessName: string;
+  email?: string;
+  q1TargetService: string;
+  q2LoadoutPrep: string;
+  q3DeliveryRhythm: string;
+  q4FinalQaWalkaway: string;
+  q5DayOneHireRules: string;
+}
+
+export interface PricingInputPayload {
+  fullName: string;
+  businessName: string;
+  email?: string;
+  q1DirectCosts: string;
+  q2TimeAndOverhead: string;
+  q3CurrentRatesAndFloor: string;
+  q4ComplexityTriggers: string;
+  q5DepositAndTerms: string;
+}
+
+export type AnyDeliverablePayload =
+  | LaunchpadDeliverable
+  | PositioningDeliverable
+  | MenuDeliverable
+  | SystemsDeliverable
+  | PricingDeliverable;
+
 export type GeneratedDeliverableResult =
   | {
       kind: 'launchpad';
@@ -105,6 +212,24 @@ export type GeneratedDeliverableResult =
       lang: Lang;
       generatedAt: string;
       deliverable: PositioningDeliverable;
+    }
+  | {
+      kind: 'menu';
+      lang: Lang;
+      generatedAt: string;
+      deliverable: MenuDeliverable;
+    }
+  | {
+      kind: 'systems';
+      lang: Lang;
+      generatedAt: string;
+      deliverable: SystemsDeliverable;
+    }
+  | {
+      kind: 'pricing';
+      lang: Lang;
+      generatedAt: string;
+      deliverable: PricingDeliverable;
     };
 
 export async function generateAutomatedDeliverable(
@@ -123,9 +248,29 @@ export async function generateAutomatedDeliverable(
   deliverable: PositioningDeliverable;
 }>;
 export async function generateAutomatedDeliverable(
-  kind: 'launchpad' | 'positioning',
+  kind: 'menu',
   lang: Lang,
-  data: LaunchpadInputPayload | PositioningInputPayload
+  data: MenuInputPayload
+): Promise<{ kind: 'menu'; lang: Lang; generatedAt: string; deliverable: MenuDeliverable }>;
+export async function generateAutomatedDeliverable(
+  kind: 'systems',
+  lang: Lang,
+  data: SystemsInputPayload
+): Promise<{ kind: 'systems'; lang: Lang; generatedAt: string; deliverable: SystemsDeliverable }>;
+export async function generateAutomatedDeliverable(
+  kind: 'pricing',
+  lang: Lang,
+  data: PricingInputPayload
+): Promise<{ kind: 'pricing'; lang: Lang; generatedAt: string; deliverable: PricingDeliverable }>;
+export async function generateAutomatedDeliverable(
+  kind: DeliverableKind,
+  lang: Lang,
+  data:
+    | LaunchpadInputPayload
+    | PositioningInputPayload
+    | MenuInputPayload
+    | SystemsInputPayload
+    | PricingInputPayload
 ): Promise<GeneratedDeliverableResult> {
   const response = await fetch('/api/deliverables/generate', {
     method: 'POST',
@@ -135,10 +280,10 @@ export async function generateAutomatedDeliverable(
 
   const payload = (await response.json().catch(() => ({}))) as {
     error?: string;
-    kind?: 'launchpad' | 'positioning';
+    kind?: DeliverableKind;
     lang?: Lang;
     generatedAt?: string;
-    deliverable?: LaunchpadDeliverable | PositioningDeliverable;
+    deliverable?: AnyDeliverablePayload;
   };
 
   if (!response.ok || !payload.deliverable) {
@@ -172,6 +317,14 @@ function slugify(value: string): string {
   );
 }
 
+function buildQaSectionHtml(flags: string[], includeQaBox: boolean, isEs: boolean): string {
+  if (!includeQaBox || !flags || flags.length === 0) return '';
+  return `<section class="section qa">
+    <div class="kicker">${isEs ? 'QA Interno del Operador' : 'Internal Operator QA Flags'}</div>
+    <ul>${flags.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+  </section>`;
+}
+
 export function buildStandaloneDeliverableHtml(
   result: GeneratedDeliverableResult,
   meta: { businessName: string; fullName: string; email?: string },
@@ -185,8 +338,10 @@ export function buildStandaloneDeliverableHtml(
   });
 
   let bodyHtml = '';
+  let suffix = 'deliverable';
 
   if (result.kind === 'launchpad') {
+    suffix = 'launchpad-roadmap';
     const d = result.deliverable;
     const segmentsHtml = d.discoveredBuyerSegments
       .map(
@@ -214,17 +369,7 @@ export function buildStandaloneDeliverableHtml(
       .map((a, i) => `<li><strong>0${i + 1}.</strong> ${escapeHtml(a)}</li>`)
       .join('');
 
-    const triageHtml = d.triageCallQuestions
-      .map((q) => `<li>${escapeHtml(q)}</li>`)
-      .join('');
-
-    const qaHtml =
-      includeQaBox && d.consultantQaFlags.length > 0
-        ? `<section class="section qa">
-            <div class="kicker">${isEs ? 'QA Interno del Operador' : 'Internal Operator QA Flags'}</div>
-            <ul>${d.consultantQaFlags.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
-          </section>`
-        : '';
+    const triageHtml = d.triageCallQuestions.map((q) => `<li>${escapeHtml(q)}</li>`).join('');
 
     bodyHtml = `
       <header class="doc-header">
@@ -274,9 +419,10 @@ export function buildStandaloneDeliverableHtml(
           <ul class="clean-list">${triageHtml}</ul>
         </div>
       </section>
-      ${qaHtml}
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
-  } else {
+  } else if (result.kind === 'positioning') {
+    suffix = 'positioning-charter';
     const d = result.deliverable;
     const promiseRows = d.valuePromiseTable
       .map(
@@ -303,14 +449,6 @@ export function buildStandaloneDeliverableHtml(
         </div>`
       )
       .join('');
-
-    const qaHtml =
-      includeQaBox && d.consultantQaFlags.length > 0
-        ? `<section class="section qa">
-            <div class="kicker">${isEs ? 'QA Interno del Operador' : 'Internal Operator QA Flags'}</div>
-            <ul>${d.consultantQaFlags.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
-          </section>`
-        : '';
 
     bodyHtml = `
       <header class="doc-header">
@@ -364,7 +502,203 @@ export function buildStandaloneDeliverableHtml(
           <p>"${escapeHtml(d.politeDeclineScript)}"</p>
         </div>
       </section>
-      ${qaHtml}
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
+    `;
+  } else if (result.kind === 'menu') {
+    suffix = 'tiered-service-menu';
+    const d = result.deliverable;
+    const killHtml = d.commodityKillList
+      .map((item) => `<li>× ${escapeHtml(item)}</li>`)
+      .join('');
+
+    const tiersHtml = d.tiers
+      .map(
+        (t) => `
+        <div class="card">
+          <div class="kicker">${escapeHtml(t.tierLabel)}</div>
+          <div class="card-title">${escapeHtml(t.packageName)}</div>
+          <p class="muted" style="margin-bottom:8px;"><strong>${isEs ? 'Ideal para:' : 'Ideal for:'}</strong> ${escapeHtml(t.idealFor)}</p>
+          <ul class="clean-list">${t.inclusions.map((inc) => `<li>+ ${escapeHtml(inc)}</li>`).join('')}</ul>
+          <div class="fence-box"><strong>${isEs ? 'Cerco de Alcance:' : 'Scope Fence:'}</strong> ${escapeHtml(t.scopeFence)}</div>
+        </div>`
+      )
+      .join('');
+
+    bodyHtml = `
+      <header class="doc-header">
+        <div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 1: IDENTIDAD · 02. MENÚ' : 'BLOCK 1: IDENTITY · 02. MENU'}</div>
+          <h1>${escapeHtml(d.documentTitle)}</h1>
+        </div>
+        <div class="meta">
+          <div>${escapeHtml(meta.businessName)}</div>
+          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
+        </div>
+      </header>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '01 · Paquetes de Alcance Fijo (Bueno / Mejor / Óptimo)' : '01 · Fixed-Scope Packages (Good / Better / Best)'}</div>
+        <div class="grid-3">${tiersHtml}</div>
+      </section>
+
+      <section class="section grid-2">
+        <div class="card bundle">
+          <div class="kicker">${isEs ? '02 · Ancla Decoy de Alto Valor' : '02 · High-Ticket Bespoke Decoy Anchor'}</div>
+          <div class="bundle-head">
+            <h2>${escapeHtml(d.bespokeDecoyAnchor.name)}</h2>
+            <div class="price" style="font-size:16px;">${escapeHtml(d.bespokeDecoyAnchor.startingAnchor)}</div>
+          </div>
+          <p class="muted">${escapeHtml(d.bespokeDecoyAnchor.positioningNote)}</p>
+        </div>
+        <div class="card">
+          <div class="kicker">${isEs ? '03 · Oferta Recurrente / Mantenimiento' : '03 · Recurring / Continuity Offer'}</div>
+          <div class="card-title">${escapeHtml(d.recurringOffer.name)}</div>
+          <p class="mono-line" style="margin-bottom:6px;">${escapeHtml(d.recurringOffer.cadence)}</p>
+          <p class="muted">${escapeHtml(d.recurringOffer.valueHook)}</p>
+        </div>
+      </section>
+
+      <section class="section card redzone">
+        <div class="kicker">${isEs ? '04 · Lista de Eliminación 80/20 (Trabajos de Bajo Margen)' : '04 · 80/20 Commodity Kill List (Officially Eliminated)'}</div>
+        <ul class="clean-list">${killHtml}</ul>
+      </section>
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
+    `;
+  } else if (result.kind === 'systems') {
+    suffix = 'operating-checklist';
+    const d = result.deliverable;
+    const phasesHtml = d.phases
+      .map(
+        (p) => `
+        <div class="card">
+          <div class="kicker">${escapeHtml(p.phaseLabel)}</div>
+          <ul class="clean-list">
+            ${p.checklistItems
+              .map(
+                (item) =>
+                  `<li class="check-item"><span class="checkbox">[ ]</span> <span>${escapeHtml(item)}</span></li>`
+              )
+              .join('')}
+          </ul>
+        </div>`
+      )
+      .join('');
+
+    const dayOneHtml = d.dayOneHireFieldGuide
+      .map((rule, i) => `<li><strong>0${i + 1}.</strong> ${escapeHtml(rule)}</li>`)
+      .join('');
+
+    bodyHtml = `
+      <header class="doc-header">
+        <div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 2: CURAR · 04. SISTEMAS' : 'BLOCK 2: CURATE · 04. SYSTEMS'}</div>
+          <h1>${escapeHtml(d.documentTitle)}</h1>
+        </div>
+        <div class="meta">
+          <div>${escapeHtml(meta.businessName)}</div>
+          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
+        </div>
+      </header>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '01 · Estándar de Servicio' : '01 · Core Service Standard'}</div>
+        <p class="lead">${escapeHtml(d.serviceStandardSummary)}</p>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '02 · Lista de Ejecución en 3 Fases' : '02 · 3-Phase Execution Checklist'}</div>
+        <div class="grid-3">${phasesHtml}</div>
+      </section>
+
+      <section class="section bundle">
+        <div class="kicker">${isEs ? '03 · Cierre, Cobro y Reseña' : '03 · Closeout, Payment & Review Trigger'}</div>
+        <p class="strong" style="margin:0;">${escapeHtml(d.closeoutAndReviewTrigger)}</p>
+      </section>
+
+      <section class="section card">
+        <div class="kicker">${isEs ? '04 · Guía de Campo Día Uno (Estándares Innegociables)' : '04 · Day-One Hire Field Guide (Non-Negotiable Rules)'}</div>
+        <ul class="clean-list">${dayOneHtml}</ul>
+      </section>
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
+    `;
+  } else {
+    suffix = 'pricing-quoting-engine';
+    const d = result.deliverable;
+    const matrixRows = d.corePricingMatrix
+      .map(
+        (row) => `
+        <tr>
+          <td><strong>${escapeHtml(row.tierOrItem)}</strong></td>
+          <td>${escapeHtml(row.scopeSummary)}</td>
+          <td class="mono-line">${escapeHtml(row.multiplier)}</td>
+          <td class="mono-line">${escapeHtml(row.targetGrossMargin)}</td>
+          <td>${escapeHtml(row.pricingRule)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const multipliersHtml = d.complexityMultipliers
+      .map(
+        (m) => `
+        <div class="card redzone">
+          <div class="bundle-head" style="margin-bottom:4px;">
+            <div class="card-title" style="margin:0;">${escapeHtml(m.label)}</div>
+            <div class="price" style="font-size:18px;">${escapeHtml(m.surcharge)}</div>
+          </div>
+          <p class="muted">${escapeHtml(m.trigger)}</p>
+        </div>`
+      )
+      .join('');
+
+    bodyHtml = `
+      <header class="doc-header">
+        <div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 3: FLUJO DE CAJA · 05. PRECIOS' : 'BLOCK 3: CASHFLOW · 05. PRICING'}</div>
+          <h1>${escapeHtml(d.documentTitle)}</h1>
+        </div>
+        <div class="meta">
+          <div>${escapeHtml(meta.businessName)}</div>
+          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
+        </div>
+      </header>
+
+      <section class="section grid-2">
+        <div class="card bundle">
+          <div class="kicker">${isEs ? 'Piso Mínimo de Salida' : 'Walk-Away Minimum Floor'}</div>
+          <p class="strong" style="margin:0;">${escapeHtml(d.walkAwayMinimumFloor)}</p>
+        </div>
+        <div class="card">
+          <div class="kicker">${isEs ? 'Regla de Anticipo y Saldo Final' : 'Deposit & Final Balance Rule'}</div>
+          <p class="strong" style="margin:0;">${escapeHtml(d.depositAndPaymentRule)}</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? 'Matriz de Precios de Tarifa Fija' : 'Core Flat-Rate Pricing Matrix'}</div>
+        <table>
+          <thead>
+            <tr>
+              <th>${isEs ? 'Nivel / Servicio' : 'Tier / Item'}</th>
+              <th>${isEs ? 'Alcance' : 'Scope Summary'}</th>
+              <th>${isEs ? 'Mult.' : 'Multiplier'}</th>
+              <th>${isEs ? 'Margen' : 'Target Margin'}</th>
+              <th>${isEs ? 'Regla de Cotización' : 'Pricing Rule'}</th>
+            </tr>
+          </thead>
+          <tbody>${matrixRows}</tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? 'Multiplicadores de Complejidad' : 'Complexity Multipliers'}</div>
+        <div class="grid-3">${multipliersHtml}</div>
+      </section>
+
+      <section class="section script-box">
+        <div class="kicker">${isEs ? 'Guion de Cotización Rápida (Tarifa Fija)' : 'Quick-Quote Flat-Rate Script'}</div>
+        <p style="margin:0;">"${escapeHtml(d.quickQuoteScript)}"</p>
+      </section>
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   }
 
@@ -377,7 +711,7 @@ export function buildStandaloneDeliverableHtml(
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 32px; background: #F4F1EA; color: #2B2F36; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
-    .sheet { max-width: 900px; margin: 0 auto; background: #FAF8F4; border: 1px solid #2B2F36; padding: 36px; }
+    .sheet { max-width: 960px; margin: 0 auto; background: #FAF8F4; border: 1px solid #2B2F36; padding: 36px; }
     .doc-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; border-bottom: 2px solid #2B2F36; padding-bottom: 18px; margin-bottom: 24px; }
     .brand { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 0.12em; color: #C85A28; margin-bottom: 6px; }
     h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
@@ -387,27 +721,30 @@ export function buildStandaloneDeliverableHtml(
     .kicker { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #C85A28; margin-bottom: 8px; }
     .lead, .statement { font-size: 16px; margin: 0 0 10px; font-weight: 600; color: #2B2F36; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .card { border: 1px solid #D4CFC4; background: #F4F1EA; padding: 16px; }
     .card.redzone { border-color: #C85A28; }
     .card-title { font-weight: 700; margin-bottom: 6px; }
     .strong { font-weight: 600; margin: 0 0 6px; }
     .muted { color: #5A606B; font-size: 13px; margin: 0; }
     .bundle { border: 1px solid #2B2F36; padding: 18px; background: #F4F1EA; }
-    .bundle-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .bundle-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
     .price { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 22px; font-weight: 700; color: #C85A28; }
     .mono-line { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #2B2F36; }
     .clean-list { list-style: none; padding: 0; margin: 0; font-size: 13px; }
     .clean-list li { margin-bottom: 8px; }
+    .check-item { display: flex; gap: 8px; align-items: flex-start; }
+    .fence-box { margin-top: 10px; padding-top: 8px; border-top: 1px solid #D4CFC4; font-size: 12px; color: #2B2F36; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border: 1px solid #D4CFC4; padding: 10px; text-align: left; vertical-align: top; }
     th { background: #E8E3D8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; text-transform: uppercase; }
     .flag-row { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid #D4CFC4; font-size: 13px; }
     .checkbox { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #C85A28; white-space: nowrap; }
     .rule { font-size: 13px; margin-top: 12px; }
-    .script-box { margin-top: 12px; padding: 12px; background: #FAF8F4; border: 1px solid #2B2F36; font-size: 13px; }
+    .script-box { margin-top: 12px; padding: 14px; background: #FAF8F4; border: 1px solid #2B2F36; font-size: 13px; }
     .qa { border: 1px dashed #2B2F36; padding: 14px; background: #E8E3D8; font-size: 12px; }
     @media print { body { background: #fff; padding: 0; } .sheet { border: none; padding: 0; } }
-    @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } .doc-header { flex-direction: column; align-items: flex-start; } .meta { text-align: left; } }
+    @media (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .doc-header { flex-direction: column; align-items: flex-start; } .meta { text-align: left; } }
   </style>
 </head>
 <body>
@@ -417,7 +754,6 @@ export function buildStandaloneDeliverableHtml(
 </body>
 </html>`;
 
-  const suffix = result.kind === 'launchpad' ? 'launchpad-roadmap' : 'positioning-charter';
   return {
     filename: `${slugify(meta.businessName)}-${suffix}.html`,
     html,
@@ -429,10 +765,12 @@ export function buildClientDeliveryEmail(
   meta: { businessName: string; fullName: string; email?: string }
 ): { subject: string; body: string; mailtoHref: string } {
   const isEs = result.lang === 'es';
+  let subject = '';
+  let body = '';
 
   if (result.kind === 'launchpad') {
     const d = result.deliverable;
-    const subject = isEs
+    subject = isEs
       ? `Tu Hoja de Ruta Launchpad — ${meta.businessName} | Sorted Ventures`
       : `Your Launchpad Spiral Roadmap — ${meta.businessName} | Sorted Ventures`;
 
@@ -442,26 +780,64 @@ export function buildClientDeliveryEmail(
 
     const actionsText = d.immediateActions.map((a, i) => `${i + 1}. ${a}`).join('\n');
 
-    const body = isEs
+    body = isEs
       ? `Hola ${meta.fullName},\n\nAquí tienes tu Hoja de Ruta Diagnóstica Launchpad para ${meta.businessName}.\n\nPANORAMA EJECUTIVO\n${d.executiveSnapshot}\n\nFUGAS EN ZONA ROJA\n${leaksText}\n\nPAQUETE RECOMENDADO\n${d.prescribedBundle.bundleName} (${d.prescribedBundle.price}) — ${d.prescribedBundle.rationale}\n\nACCIONES INMEDIATAS (PRÓXIMOS 7 DÍAS)\n${actionsText}\n\nRecuerda: tu tarifa Launchpad de $195 se acredita al 100% hacia cualquier paquete dentro de 7 días.\n\n— Equipo Sorted Ventures`
       : `Hi ${meta.fullName},\n\nHere is your finished Launchpad Spiral Diagnostic Roadmap for ${meta.businessName}.\n\nEXECUTIVE SNAPSHOT\n${d.executiveSnapshot}\n\nRED-ZONE BOTTLENECKS\n${leaksText}\n\nPRESCRIBED FLAT-FEE BUNDLE\n${d.prescribedBundle.bundleName} (${d.prescribedBundle.price}) — ${d.prescribedBundle.rationale}\n\nIMMEDIATE 7-DAY ACTIONS\n${actionsText}\n\nReminder: your $195 Launchpad fee is 100% credited toward any bundle within 7 days.\n\n— Sorted Ventures`;
+  } else if (result.kind === 'positioning') {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Carta de 01. Posicionamiento — ${meta.businessName} | Sorted Ventures`
+      : `Your 01. Positioning Charter — ${meta.businessName} | Sorted Ventures`;
 
-    const mailtoHref = `mailto:${encodeURIComponent(meta.email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    return { subject, body, mailtoHref };
+    const redFlagsText = d.antiAvatarChecklist
+      .map((f, i) => `${i + 1}. ${f.redFlag} (${f.phoneFilterCue})`)
+      .join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Carta de Posicionamiento Estratégico (01. Posicionamiento) para ${meta.businessName}.\n\nDECLARACIÓN DE IDENTIDAD\n${d.specialistIdentityStatement}\n\nESTÁNDAR INNEGOCIABLE\n${d.signatureStandardStatement}\n\n5 BANDERAS ROJAS ANTI-AVATAR\n${redFlagsText}\n\nGUION DE RECHAZO CORTÉS\n"${d.politeDeclineScript}"\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 01. Positioning Strategic Charter for ${meta.businessName}.\n\nSPECIALIST IDENTITY STATEMENT\n${d.specialistIdentityStatement}\n\nNON-NEGOTIABLE SIGNATURE STANDARD\n${d.signatureStandardStatement}\n\n5-POINT ANTI-AVATAR RED FLAGS\n${redFlagsText}\n\nPOLITE DECLINE SCRIPT\n"${d.politeDeclineScript}"\n\n— Sorted Ventures`;
+  } else if (result.kind === 'menu') {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Menú de Servicios 02. Menú — ${meta.businessName} | Sorted Ventures`
+      : `Your 02. Menu Productized Service Menu — ${meta.businessName} | Sorted Ventures`;
+
+    const tiersText = d.tiers
+      .map((t) => `- ${t.tierLabel} · ${t.packageName} (${t.idealFor}) | ${isEs ? 'Cerco' : 'Fence'}: ${t.scopeFence}`)
+      .join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Menú de Servicios Escalonado (02. Menú) para ${meta.businessName}.\n\nPAQUETES DE ALCANCE FIJO\n${tiersText}\n\nANCLA DECOY DE ALTO VALOR\n${d.bespokeDecoyAnchor.name} (${d.bespokeDecoyAnchor.startingAnchor}) — ${d.bespokeDecoyAnchor.positioningNote}\n\nOFERTA RECURRENTE\n${d.recurringOffer.name} (${d.recurringOffer.cadence}) — ${d.recurringOffer.valueHook}\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 02. Menu Productized Service Menu for ${meta.businessName}.\n\nFIXED-SCOPE PACKAGES\n${tiersText}\n\nHIGH-TICKET BESPOKE DECOY ANCHOR\n${d.bespokeDecoyAnchor.name} (${d.bespokeDecoyAnchor.startingAnchor}) — ${d.bespokeDecoyAnchor.positioningNote}\n\nRECURRING OFFER\n${d.recurringOffer.name} (${d.recurringOffer.cadence}) — ${d.recurringOffer.valueHook}\n\n— Sorted Ventures`;
+  } else if (result.kind === 'systems') {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Lista Operativa 04. Sistemas — ${meta.businessName} | Sorted Ventures`
+      : `Your 04. Systems Operating Checklist & Field Guide — ${meta.businessName} | Sorted Ventures`;
+
+    const phasesText = d.phases
+      .map((p) => `${p.phaseLabel}\n${p.checklistItems.map((i) => `  [ ] ${i}`).join('\n')}`)
+      .join('\n\n');
+
+    const guideText = d.dayOneHireFieldGuide.map((r, i) => `${i + 1}. ${r}`).join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Lista Operativa Estándar y Guía de Campo Día Uno (04. Sistemas) para ${meta.businessName}.\n\nESTÁNDAR DE SERVICIO\n${d.serviceStandardSummary}\n\nLISTA EN 3 FASES\n${phasesText}\n\nCIERRE Y RESEÑA\n${d.closeoutAndReviewTrigger}\n\nREGLAS DÍA UNO\n${guideText}\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 04. Systems Operating Checklist & Day-One Hire Field Guide for ${meta.businessName}.\n\nSERVICE STANDARD\n${d.serviceStandardSummary}\n\n3-PHASE CHECKLIST\n${phasesText}\n\nCLOSEOUT & REVIEW TRIGGER\n${d.closeoutAndReviewTrigger}\n\nDAY-ONE HIRE RULES\n${guideText}\n\n— Sorted Ventures`;
+  } else {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Motor de Cotización 05. Precios — ${meta.businessName} | Sorted Ventures`
+      : `Your 05. Pricing Flat-Rate Quoting Engine — ${meta.businessName} | Sorted Ventures`;
+
+    const multText = d.complexityMultipliers
+      .map((m) => `- ${m.label} (${m.surcharge}): ${m.trigger}`)
+      .join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Motor de Precios y Cotización Rápida (05. Precios) para ${meta.businessName}.\n\nPISO MÍNIMO DE SALIDA\n${d.walkAwayMinimumFloor}\n\nANTICIPO Y COBRO\n${d.depositAndPaymentRule}\n\nMULTIPLICADORES DE COMPLEJIDAD\n${multText}\n\nGUION DE COTIZACIÓN RÁPIDA\n"${d.quickQuoteScript}"\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 05. Pricing Flat-Rate Quoting Engine for ${meta.businessName}.\n\nWALK-AWAY MINIMUM FLOOR\n${d.walkAwayMinimumFloor}\n\nDEPOSIT & PAYMENT RULE\n${d.depositAndPaymentRule}\n\nCOMPLEXITY MULTIPLIERS\n${multText}\n\nQUICK-QUOTE SCRIPT\n"${d.quickQuoteScript}"\n\n— Sorted Ventures`;
   }
-
-  const d = result.deliverable;
-  const subject = isEs
-    ? `Tu Carta de 01. Posicionamiento — ${meta.businessName} | Sorted Ventures`
-    : `Your 01. Positioning Charter — ${meta.businessName} | Sorted Ventures`;
-
-  const redFlagsText = d.antiAvatarChecklist
-    .map((f, i) => `${i + 1}. ${f.redFlag} (${f.phoneFilterCue})`)
-    .join('\n');
-
-  const body = isEs
-    ? `Hola ${meta.fullName},\n\nAquí tienes tu Carta de Posicionamiento Estratégico (01. Posicionamiento) para ${meta.businessName}.\n\nDECLARACIÓN DE IDENTIDAD\n${d.specialistIdentityStatement}\n\nESTÁNDAR INNEGOCIABLE\n${d.signatureStandardStatement}\n\n5 BANDERAS ROJAS ANTI-AVATAR\n${redFlagsText}\n\nGUION DE RECHAZO CORTÉS\n"${d.politeDeclineScript}"\n\n— Equipo Sorted Ventures`
-    : `Hi ${meta.fullName},\n\nHere is your finished 01. Positioning Strategic Charter for ${meta.businessName}.\n\nSPECIALIST IDENTITY STATEMENT\n${d.specialistIdentityStatement}\n\nNON-NEGOTIABLE SIGNATURE STANDARD\n${d.signatureStandardStatement}\n\n5-POINT ANTI-AVATAR RED FLAGS\n${redFlagsText}\n\nPOLITE DECLINE SCRIPT\n"${d.politeDeclineScript}"\n\n— Sorted Ventures`;
 
   const mailtoHref = `mailto:${encodeURIComponent(meta.email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   return { subject, body, mailtoHref };

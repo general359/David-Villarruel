@@ -136,9 +136,21 @@ export function DeliverableViewer({
                   ? isEs
                     ? 'Sorted Ventures · Launchpad · Hoja de Ruta Diagnóstica'
                     : 'Sorted Ventures · Launchpad · Spiral Diagnostic Roadmap'
+                  : result.kind === 'positioning'
+                  ? isEs
+                    ? 'Sorted Ventures · Bloque 1: Identidad · 01. Posicionamiento'
+                    : 'Sorted Ventures · Block 1: Identity · 01. Positioning'
+                  : result.kind === 'menu'
+                  ? isEs
+                    ? 'Sorted Ventures · Bloque 1: Identidad · 02. Menú'
+                    : 'Sorted Ventures · Block 1: Identity · 02. Menu'
+                  : result.kind === 'systems'
+                  ? isEs
+                    ? 'Sorted Ventures · Bloque 2: Curar · 04. Sistemas'
+                    : 'Sorted Ventures · Block 2: Curate · 04. Systems'
                   : isEs
-                  ? 'Sorted Ventures · Bloque 1: Identidad · 01. Posicionamiento'
-                  : 'Sorted Ventures · Block 1: Identity · 01. Positioning'}
+                  ? 'Sorted Ventures · Bloque 3: Flujo de Caja · 05. Precios'
+                  : 'Sorted Ventures · Block 3: Cashflow · 05. Pricing'}
               </span>
             </div>
             <h3 className="font-display text-2xl font-bold tracking-tight text-[#2B2F36]">
@@ -415,6 +427,308 @@ export function DeliverableViewer({
                   &ldquo;{result.deliverable.politeDeclineScript}&rdquo;
                 </p>
               </div>
+            </section>
+          </div>
+        )}
+
+        {/* 02. MENU DELIVERABLE BODY */}
+        {result.kind === 'menu' && (
+          <div className="space-y-6">
+            {/* Good / Better / Best Fixed-Scope Tiers */}
+            <section className="space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                {isEs
+                  ? '01 · Paquetes de Alcance Fijo (Bueno / Mejor / Óptimo)'
+                  : '01 · Fixed-Scope Packages (Good / Better / Best)'}
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {result.deliverable.tiers.map((tier, idx) => (
+                  <div
+                    key={`${tier.tierLabel}-${idx}`}
+                    className={`p-4 flex flex-col justify-between space-y-4 border ${
+                      idx === 1
+                        ? 'bg-[#F4F1EA] border-[#2B2F36]'
+                        : 'bg-[#F4F1EA] border-[#D4CFC4]'
+                    }`}
+                  >
+                    <div className="space-y-2.5">
+                      <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                        {tier.tierLabel}
+                      </p>
+                      <h4 className="font-display text-base font-bold text-[#2B2F36] leading-snug">
+                        {tier.packageName}
+                      </h4>
+                      <p className="text-xs text-[#5A606B] leading-relaxed">
+                        <strong className="text-[#2B2F36]">
+                          {isEs ? 'Ideal para: ' : 'Ideal for: '}
+                        </strong>
+                        {tier.idealFor}
+                      </p>
+                      <ul className="space-y-1.5 text-xs text-[#2B2F36] pt-1">
+                        {tier.inclusions.map((inc, i) => (
+                          <li key={i} className="flex gap-2">
+                            <span className="font-mono text-[#2B2F36] shrink-0">+</span>
+                            <span>{inc}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#D4CFC4] text-xs text-[#5A606B] leading-relaxed">
+                      <strong className="font-mono text-[10px] uppercase tracking-wider text-[#C85A28] block mb-0.5">
+                        {isEs ? 'Cerco de Alcance' : 'Scope Fence'}
+                      </strong>
+                      {tier.scopeFence}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Bespoke Decoy Anchor + Recurring Offer */}
+            <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                    {isEs
+                      ? '02 · Ancla Decoy de Alto Valor'
+                      : '02 · High-Ticket Bespoke Decoy Anchor'}
+                  </p>
+                  <span className="font-mono text-sm font-semibold text-[#FAF8F4]">
+                    {result.deliverable.bespokeDecoyAnchor.startingAnchor}
+                  </span>
+                </div>
+                <h4 className="font-display text-lg font-bold">
+                  {result.deliverable.bespokeDecoyAnchor.name}
+                </h4>
+                <p className="text-xs text-[#E8E3D8]/90 leading-relaxed">
+                  {result.deliverable.bespokeDecoyAnchor.positioningNote}
+                </p>
+              </div>
+
+              <div className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                    {isEs
+                      ? '03 · Oferta Recurrente / Mantenimiento'
+                      : '03 · Recurring / Continuity Offer'}
+                  </p>
+                  <span className="font-mono text-xs text-[#2B2F36]">
+                    {result.deliverable.recurringOffer.cadence}
+                  </span>
+                </div>
+                <h4 className="font-display text-lg font-bold text-[#2B2F36]">
+                  {result.deliverable.recurringOffer.name}
+                </h4>
+                <p className="text-xs text-[#5A606B] leading-relaxed">
+                  {result.deliverable.recurringOffer.valueHook}
+                </p>
+              </div>
+            </section>
+
+            {/* 80/20 Commodity Kill List */}
+            <section className="p-5 bg-[#F4F1EA] border border-[#C85A28] space-y-2.5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                {isEs
+                  ? '04 · Lista de Eliminación 80/20 (Trabajos de Bajo Margen Eliminados)'
+                  : '04 · 80/20 Commodity Kill List (Officially Eliminated)'}
+              </p>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#5A606B] leading-relaxed">
+                {result.deliverable.commodityKillList.map((item, idx) => (
+                  <li key={idx} className="flex gap-2">
+                    <span className="font-mono text-[#C85A28] shrink-0">×</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+
+        {/* 04. SYSTEMS DELIVERABLE BODY */}
+        {result.kind === 'systems' && (
+          <div className="space-y-6">
+            {/* Core Service Standard Summary */}
+            <section className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-1.5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                {isEs ? '01 · Estándar de Servicio Objetivo' : '01 · Core Service Standard'}
+              </p>
+              <p className="text-sm sm:text-base font-semibold text-[#2B2F36] leading-relaxed">
+                {result.deliverable.serviceStandardSummary}
+              </p>
+            </section>
+
+            {/* 3-Phase Execution Checklist */}
+            <section className="space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
+                {isEs
+                  ? '02 · Lista de Ejecución en 3 Fases (Lista de Campo)'
+                  : '02 · 3-Phase Execution Checklist (Field-Ready)'}
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {result.deliverable.phases.map((phase, idx) => (
+                  <div
+                    key={`${phase.phaseLabel}-${idx}`}
+                    className="p-4 bg-[#F4F1EA] border border-[#D4CFC4] space-y-3"
+                  >
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28] pb-2 border-b border-[#D4CFC4]">
+                      {phase.phaseLabel}
+                    </p>
+                    <ul className="space-y-2 text-xs text-[#2B2F36] leading-relaxed">
+                      {phase.checklistItems.map((item, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="font-mono text-[#C85A28] shrink-0">[ ]</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Closeout & Review Trigger */}
+            <section className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-1.5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                {isEs
+                  ? '03 · Cierre, Cobro y Solicitud de Reseña en Sitio'
+                  : '03 · Closeout, Payment & On-Site Review Trigger'}
+              </p>
+              <p className="text-xs sm:text-sm text-[#E8E3D8] leading-relaxed">
+                {result.deliverable.closeoutAndReviewTrigger}
+              </p>
+            </section>
+
+            {/* Day-One Hire Field Guide */}
+            <section className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
+                {isEs
+                  ? '04 · Guía de Campo Día Uno (Estándares Innegociables)'
+                  : '04 · Day-One Hire Field Guide (Non-Negotiable Rules)'}
+              </p>
+              <ol className="space-y-2 text-xs text-[#2B2F36] leading-relaxed">
+                {result.deliverable.dayOneHireFieldGuide.map((rule, idx) => (
+                  <li key={idx} className="flex gap-2.5">
+                    <span className="font-mono text-[#C85A28] shrink-0">0{idx + 1}.</span>
+                    <span>{rule}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
+        )}
+
+        {/* 05. PRICING DELIVERABLE BODY */}
+        {result.kind === 'pricing' && (
+          <div className="space-y-6">
+            {/* Walk-Away Floor & Deposit Rule */}
+            <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-1.5">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                  {isEs ? '01A · Piso Mínimo de Salida' : '01A · Walk-Away Minimum Floor'}
+                </p>
+                <p className="text-sm font-semibold text-[#FAF8F4] leading-relaxed">
+                  {result.deliverable.walkAwayMinimumFloor}
+                </p>
+              </div>
+              <div className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-1.5">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                  {isEs
+                    ? '01B · Regla de Anticipo y Saldo Final'
+                    : '01B · Deposit & Final Balance Rule'}
+                </p>
+                <p className="text-xs sm:text-sm font-medium text-[#2B2F36] leading-relaxed">
+                  {result.deliverable.depositAndPaymentRule}
+                </p>
+              </div>
+            </section>
+
+            {/* Core Pricing Matrix */}
+            <section className="space-y-2.5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
+                {isEs ? '02 · Matriz de Precios de Tarifa Fija' : '02 · Core Flat-Rate Pricing Matrix'}
+              </p>
+              <div className="border border-[#2B2F36] overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-[#E8E3D8] border-b border-[#2B2F36] font-mono text-[11px] uppercase text-[#2B2F36]">
+                      <th className="py-2.5 px-3 font-medium">
+                        {isEs ? 'Nivel / Servicio' : 'Tier / Item'}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">
+                        {isEs ? 'Alcance' : 'Scope Summary'}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">
+                        {isEs ? 'Mult.' : 'Multiplier'}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">
+                        {isEs ? 'Margen' : 'Target Margin'}
+                      </th>
+                      <th className="py-2.5 px-3 font-medium">
+                        {isEs ? 'Regla de Cotización' : 'Pricing Rule'}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#D4CFC4] bg-[#FAF8F4]">
+                    {result.deliverable.corePricingMatrix.map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="py-3 px-3 font-semibold text-[#2B2F36] align-top">
+                          {row.tierOrItem}
+                        </td>
+                        <td className="py-3 px-3 text-[#5A606B] align-top leading-relaxed">
+                          {row.scopeSummary}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[#2B2F36] align-top whitespace-nowrap">
+                          {row.multiplier}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[#C85A28] align-top whitespace-nowrap">
+                          {row.targetGrossMargin}
+                        </td>
+                        <td className="py-3 px-3 text-[#2B2F36] align-top leading-relaxed">
+                          {row.pricingRule}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Complexity Multipliers */}
+            <section className="space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                {isEs
+                  ? '03 · Multiplicadores de Complejidad (Recargos Automáticos)'
+                  : '03 · Complexity Multipliers (Automatic Surcharges)'}
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {result.deliverable.complexityMultipliers.map((mult, idx) => (
+                  <div
+                    key={`${mult.label}-${idx}`}
+                    className="p-4 bg-[#F4F1EA] border border-[#C85A28] space-y-2"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="font-display text-sm font-bold text-[#2B2F36]">{mult.label}</p>
+                      <span className="font-mono text-base font-bold text-[#C85A28]">
+                        {mult.surcharge}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#5A606B] leading-relaxed">{mult.trigger}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Quick-Quote Script */}
+            <section className="p-5 bg-[#FAF8F4] border border-[#2B2F36] space-y-1.5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
+                {isEs
+                  ? '04 · Guion de Cotización Rápida (Sin Desglose por Hora)'
+                  : '04 · Quick-Quote Flat-Rate Script (Zero Hourly Haggling)'}
+              </p>
+              <p className="text-xs sm:text-sm text-[#2B2F36] italic leading-relaxed">
+                &ldquo;{result.deliverable.quickQuoteScript}&rdquo;
+              </p>
             </section>
           </div>
         )}

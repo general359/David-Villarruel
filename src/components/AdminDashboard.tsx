@@ -35,28 +35,42 @@ import {
   generateAutomatedDeliverable,
   type GeneratedDeliverableResult,
   type LaunchpadDeliverable,
+  type MenuDeliverable,
   type PositioningDeliverable,
+  type PricingDeliverable,
+  type SystemsDeliverable,
 } from '../lib/deliverables';
 import {
   ADMIN_ALLOWLIST_EMAILS,
   auth,
+  buildPreFilledMenuUrl,
   buildPreFilledPositioningUrl,
+  buildPreFilledPricingUrl,
+  buildPreFilledSystemsUrl,
   computeSevenDayExpiry,
   db,
   formatLaunchpadForAI,
+  formatMenuForAI,
   formatPositioningForAI,
+  formatPricingForAI,
+  formatSystemsForAI,
   generateSafeId,
   googleProvider,
   handleFirestoreError,
   OperationType,
+  type BrickIntakeStatus,
+  type DeliverableKind,
   type DeliverableRecord,
   type DeliverableStatus,
   type DiagnosticStatus,
   type LaunchpadSubmissionRecord,
+  type MenuIntakeRecord,
   type PartnerApplicationRecord,
   type PartnerStatus,
   type PositioningIntakeRecord,
   type PositioningStatus,
+  type PricingIntakeRecord,
+  type SystemsIntakeRecord,
 } from '../lib/firebase';
 import type { Lang } from '../lib/i18n';
 import { DeliverableViewer } from './DeliverableViewer';
@@ -84,7 +98,19 @@ const POSITIONING_STATUSES: PositioningStatus[] = [
   'Charter Delivered',
   'Approved',
 ];
+const BRICK_STATUSES: BrickIntakeStatus[] = [
+  'New',
+  'In Synthesis',
+  'Asset Delivered',
+  'Approved',
+];
 const PARTNER_STATUSES: PartnerStatus[] = ['New', 'Vetting', 'Approved', 'Declined'];
+
+type OperationalBrickKind = 'menu' | 'systems' | 'pricing';
+type SelectedOperationalBrick =
+  | { kind: 'menu'; record: MenuIntakeRecord }
+  | { kind: 'systems'; record: SystemsIntakeRecord }
+  | { kind: 'pricing'; record: PricingIntakeRecord };
 
 function formatDate(ts: LaunchpadSubmissionRecord['createdAt']): string {
   if (!ts || typeof ts.toDate !== 'function') return 'Just now';
@@ -126,11 +152,35 @@ function deliverableRecordToResult(rec: DeliverableRecord): GeneratedDeliverable
       deliverable: rec.deliverable as unknown as LaunchpadDeliverable,
     };
   }
+  if (rec.kind === 'positioning') {
+    return {
+      kind: 'positioning',
+      lang: rec.lang,
+      generatedAt,
+      deliverable: rec.deliverable as unknown as PositioningDeliverable,
+    };
+  }
+  if (rec.kind === 'menu') {
+    return {
+      kind: 'menu',
+      lang: rec.lang,
+      generatedAt,
+      deliverable: rec.deliverable as unknown as MenuDeliverable,
+    };
+  }
+  if (rec.kind === 'systems') {
+    return {
+      kind: 'systems',
+      lang: rec.lang,
+      generatedAt,
+      deliverable: rec.deliverable as unknown as SystemsDeliverable,
+    };
+  }
   return {
-    kind: 'positioning',
+    kind: 'pricing',
     lang: rec.lang,
     generatedAt,
-    deliverable: rec.deliverable as unknown as PositioningDeliverable,
+    deliverable: rec.deliverable as unknown as PricingDeliverable,
   };
 }
 
@@ -142,10 +192,15 @@ export function AdminDashboard({
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'launchpad' | 'positioning' | 'partners'>('launchpad');
+  const [activeTab, setActiveTab] = useState<
+    'launchpad' | 'positioning' | 'menu' | 'systems' | 'pricing' | 'partners'
+  >('launchpad');
 
   const [submissions, setSubmissions] = useState<LaunchpadSubmissionRecord[]>([]);
   const [positioningIntakes, setPositioningIntakes] = useState<PositioningIntakeRecord[]>([]);
+  const [menuIntakes, setMenuIntakes] = useState<MenuIntakeRecord[]>([]);
+  const [systemsIntakes, setSystemsIntakes] = useState<SystemsIntakeRecord[]>([]);
+  const [pricingIntakes, setPricingIntakes] = useState<PricingIntakeRecord[]>([]);
   const [partners, setPartners] = useState<PartnerApplicationRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
   const [updatingDeliverableId, setUpdatingDeliverableId] = useState<string | null>(null);
@@ -180,6 +235,11 @@ export function AdminDashboard({
   const [positioningNotesDraft, setPositioningNotesDraft] = useState('');
   const [savingPositioningNotes, setSavingPositioningNotes] = useState(false);
 
+  // Selected 02. Menu / 04. Systems / 05. Pricing Intake Drawer State
+  const [selectedBrick, setSelectedBrick] = useState<SelectedOperationalBrick | null>(null);
+  const [brickNotesDraft, setBrickNotesDraft] = useState('');
+  const [savingBrickNotes, setSavingBrickNotes] = useState(false);
+
   // Automated Deliverable Generation State (inside Inspector Drawers)
   const [deliverableLang, setDeliverableLang] = useState<Lang>('en');
   const [leadDeliverable, setLeadDeliverable] = useState<GeneratedDeliverableResult | null>(null);
@@ -189,6 +249,10 @@ export function AdminDashboard({
   const [posDeliverable, setPosDeliverable] = useState<GeneratedDeliverableResult | null>(null);
   const [generatingPosDeliverable, setGeneratingPosDeliverable] = useState(false);
   const [posDeliverableError, setPosDeliverableError] = useState<string | null>(null);
+
+  const [brickDeliverable, setBrickDeliverable] = useState<GeneratedDeliverableResult | null>(null);
+  const [generatingBrickDeliverable, setGeneratingBrickDeliverable] = useState(false);
+  const [brickDeliverableError, setBrickDeliverableError] = useState<string | null>(null);
 
   // Clipboard feedback states
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -206,6 +270,9 @@ export function AdminDashboard({
     if (!authReady || !user) {
       setSubmissions([]);
       setPositioningIntakes([]);
+      setMenuIntakes([]);
+      setSystemsIntakes([]);
+      setPricingIntakes([]);
       setPartners([]);
       setDeliverables([]);
       return;
@@ -219,6 +286,21 @@ export function AdminDashboard({
     );
     const posQuery = query(
       collection(db, 'step1Intakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const menuQuery = query(
+      collection(db, 'menuIntakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const systemsQuery = query(
+      collection(db, 'systemsIntakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const pricingQuery = query(
+      collection(db, 'pricingIntakes'),
       orderBy('createdAt', 'desc'),
       limit(200)
     );
@@ -309,9 +391,66 @@ export function AdminDashboard({
       }
     );
 
+    const unsubMenu = onSnapshot(
+      menuQuery,
+      (snap) => {
+        const items: MenuIntakeRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<MenuIntakeRecord, 'id'>),
+        }));
+        setMenuIntakes(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'menuIntakes');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
+    const unsubSystems = onSnapshot(
+      systemsQuery,
+      (snap) => {
+        const items: SystemsIntakeRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<SystemsIntakeRecord, 'id'>),
+        }));
+        setSystemsIntakes(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'systemsIntakes');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
+    const unsubPricing = onSnapshot(
+      pricingQuery,
+      (snap) => {
+        const items: PricingIntakeRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<PricingIntakeRecord, 'id'>),
+        }));
+        setPricingIntakes(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'pricingIntakes');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
     return () => {
       unsubDiag();
       unsubPos();
+      unsubMenu();
+      unsubSystems();
+      unsubPricing();
       unsubPartners();
       unsubDeliverables();
     };
@@ -341,10 +480,19 @@ export function AdminDashboard({
     }
   }, [selectedPositioning]);
 
-  // Auto-link 01. Positioning submissions to Launchpad records by email (fallback: businessName)
-  const findLinkedLaunchpad = (
-    intake: PositioningIntakeRecord
-  ): LaunchpadSubmissionRecord | undefined => {
+  useEffect(() => {
+    if (selectedBrick) {
+      setBrickNotesDraft(selectedBrick.record.adminNotes || '');
+      setBrickDeliverable(null);
+      setBrickDeliverableError(null);
+    }
+  }, [selectedBrick]);
+
+  // Auto-link brick submissions to Launchpad records by email (fallback: businessName)
+  const findLinkedLaunchpad = (intake: {
+    email: string;
+    businessName: string;
+  }): LaunchpadSubmissionRecord | undefined => {
     const emailLower = intake.email.trim().toLowerCase();
     const bizLower = intake.businessName.trim().toLowerCase();
     return (
@@ -355,7 +503,7 @@ export function AdminDashboard({
 
   const findSavedDeliverable = (
     submissionId: string,
-    kind: 'launchpad' | 'positioning'
+    kind: DeliverableKind
   ): DeliverableRecord | undefined => {
     return deliverables.find((d) => d.submissionId === submissionId && d.kind === kind);
   };
@@ -506,8 +654,63 @@ export function AdminDashboard({
     }
   };
 
+  const brickCollectionFor = (
+    kind: OperationalBrickKind
+  ): 'menuIntakes' | 'systemsIntakes' | 'pricingIntakes' =>
+    kind === 'menu' ? 'menuIntakes' : kind === 'systems' ? 'systemsIntakes' : 'pricingIntakes';
+
+  const handleBrickStatusUpdate = async (
+    kind: OperationalBrickKind,
+    id: string,
+    nextStatus: BrickIntakeStatus
+  ) => {
+    const col = brickCollectionFor(kind);
+    const path = `${col}/${id}`;
+    try {
+      await updateDoc(doc(db, col, id), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+      if (selectedBrick && selectedBrick.kind === kind && selectedBrick.record.id === id) {
+        setSelectedBrick({
+          ...selectedBrick,
+          record: { ...selectedBrick.record, status: nextStatus },
+        } as SelectedOperationalBrick);
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+  };
+
+  const handleSaveBrickNotes = async () => {
+    if (!selectedBrick) return;
+    setSavingBrickNotes(true);
+    const col = brickCollectionFor(selectedBrick.kind);
+    const path = `${col}/${selectedBrick.record.id}`;
+    try {
+      await updateDoc(doc(db, col, selectedBrick.record.id), {
+        adminNotes: brickNotesDraft.trim().slice(0, 2000),
+        updatedAt: serverTimestamp(),
+      });
+      setSelectedBrick({
+        ...selectedBrick,
+        record: { ...selectedBrick.record, adminNotes: brickNotesDraft.trim() },
+      } as SelectedOperationalBrick);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    } finally {
+      setSavingBrickNotes(false);
+    }
+  };
+
   const handleDeleteRecord = async (
-    collectionName: 'diagnosticSubmissions' | 'step1Intakes' | 'partnerApplications',
+    collectionName:
+      | 'diagnosticSubmissions'
+      | 'step1Intakes'
+      | 'menuIntakes'
+      | 'systemsIntakes'
+      | 'pricingIntakes'
+      | 'partnerApplications',
     id: string
   ) => {
     const path = `${collectionName}/${id}`;
@@ -518,6 +721,14 @@ export function AdminDashboard({
       }
       if (collectionName === 'step1Intakes' && selectedPositioning?.id === id) {
         setSelectedPositioning(null);
+      }
+      if (
+        (collectionName === 'menuIntakes' ||
+          collectionName === 'systemsIntakes' ||
+          collectionName === 'pricingIntakes') &&
+        selectedBrick?.record.id === id
+      ) {
+        setSelectedBrick(null);
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, path);
@@ -660,6 +871,86 @@ export function AdminDashboard({
       setPosDeliverableError(err instanceof Error ? err.message : 'Generation failed.');
     } finally {
       setGeneratingPosDeliverable(false);
+    }
+  };
+
+  const handleGenerateBrickDeliverable = async (item: SelectedOperationalBrick) => {
+    setGeneratingBrickDeliverable(true);
+    setBrickDeliverableError(null);
+    try {
+      let res: GeneratedDeliverableResult;
+      if (item.kind === 'menu') {
+        res = await generateAutomatedDeliverable('menu', deliverableLang, {
+          fullName: item.record.fullName,
+          businessName: item.record.businessName,
+          email: item.record.email,
+          q1KeepServices: item.record.q1KeepServices,
+          q2KillList: item.record.q2KillList,
+          q3TierIdeas: item.record.q3TierIdeas,
+          q4ScopeCreepFences: item.record.q4ScopeCreepFences,
+          q5DecoyAndRecurring: item.record.q5DecoyAndRecurring,
+        });
+      } else if (item.kind === 'systems') {
+        res = await generateAutomatedDeliverable('systems', deliverableLang, {
+          fullName: item.record.fullName,
+          businessName: item.record.businessName,
+          email: item.record.email,
+          q1TargetService: item.record.q1TargetService,
+          q2LoadoutPrep: item.record.q2LoadoutPrep,
+          q3DeliveryRhythm: item.record.q3DeliveryRhythm,
+          q4FinalQaWalkaway: item.record.q4FinalQaWalkaway,
+          q5DayOneHireRules: item.record.q5DayOneHireRules,
+        });
+      } else {
+        res = await generateAutomatedDeliverable('pricing', deliverableLang, {
+          fullName: item.record.fullName,
+          businessName: item.record.businessName,
+          email: item.record.email,
+          q1DirectCosts: item.record.q1DirectCosts,
+          q2TimeAndOverhead: item.record.q2TimeAndOverhead,
+          q3CurrentRatesAndFloor: item.record.q3CurrentRatesAndFloor,
+          q4ComplexityTriggers: item.record.q4ComplexityTriggers,
+          q5DepositAndTerms: item.record.q5DepositAndTerms,
+        });
+      }
+
+      setBrickDeliverable(res);
+
+      const existingDeliv = findSavedDeliverable(item.record.id, item.kind);
+      if (existingDeliv) {
+        try {
+          await updateDoc(doc(db, 'deliverables', existingDeliv.id), {
+            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            lang: res.lang,
+            status: 'draft' as const,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (persistErr) {
+          handleFirestoreError(persistErr, OperationType.UPDATE, `deliverables/${existingDeliv.id}`);
+        }
+      } else {
+        const deliverableId = generateSafeId('deliv');
+        try {
+          await setDoc(doc(db, 'deliverables', deliverableId), {
+            submissionId: item.record.id,
+            kind: item.kind,
+            lang: res.lang,
+            businessName: item.record.businessName.trim().slice(0, 140),
+            fullName: item.record.fullName.trim().slice(0, 120),
+            email: item.record.email.trim().slice(0, 160),
+            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            status: 'draft' as const,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (persistErr) {
+          handleFirestoreError(persistErr, OperationType.CREATE, `deliverables/${deliverableId}`);
+        }
+      }
+    } catch (err) {
+      setBrickDeliverableError(err instanceof Error ? err.message : 'Generation failed.');
+    } finally {
+      setGeneratingBrickDeliverable(false);
     }
   };
 
@@ -885,24 +1176,57 @@ export function AdminDashboard({
                 <button
                   type="button"
                   onClick={() => setActiveTab('positioning')}
-                  className={`px-4 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
                     activeTab === 'positioning'
                       ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
                       : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
                   }`}
                 >
-                  01. Positioning Intakes ({positioningIntakes.length})
+                  01. Positioning ({positioningIntakes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('menu')}
+                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                    activeTab === 'menu'
+                      ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                      : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                  }`}
+                >
+                  02. Menu ({menuIntakes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('systems')}
+                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                    activeTab === 'systems'
+                      ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                      : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                  }`}
+                >
+                  04. Systems ({systemsIntakes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('pricing')}
+                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                    activeTab === 'pricing'
+                      ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                      : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                  }`}
+                >
+                  05. Pricing ({pricingIntakes.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('partners')}
-                  className={`px-4 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
                     activeTab === 'partners'
                       ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
                       : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
                   }`}
                 >
-                  Partner Applications ({partners.length})
+                  Partners ({partners.length})
                 </button>
               </div>
 
@@ -1221,7 +1545,188 @@ export function AdminDashboard({
               </div>
             )}
 
-            {/* TAB 3: PARTNER APPLICATIONS */}
+            {/* TABS 3–5: 02. MENU, 04. SYSTEMS, 05. PRICING INTAKES */}
+            {(activeTab === 'menu' || activeTab === 'systems' || activeTab === 'pricing') &&
+              (() => {
+                const kind = activeTab;
+                const rows =
+                  kind === 'menu'
+                    ? menuIntakes
+                    : kind === 'systems'
+                    ? systemsIntakes
+                    : pricingIntakes;
+                const brickTitle =
+                  kind === 'menu'
+                    ? '02. Menu'
+                    : kind === 'systems'
+                    ? '04. Systems'
+                    : '05. Pricing';
+                const emptyHint =
+                  kind === 'menu'
+                    ? '/#menu?name=...'
+                    : kind === 'systems'
+                    ? '/#systems?name=...'
+                    : '/#pricing-engine?name=...';
+
+                return (
+                  <div className="bg-[#FAF8F4] border border-[#2B2F36] overflow-x-auto">
+                    {rows.length === 0 ? (
+                      <div className="p-12 text-center space-y-3">
+                        <p className="font-display text-base font-semibold text-[#2B2F36]">
+                          No {brickTitle} intakes submitted yet
+                        </p>
+                        <p className="text-xs text-[#5A606B] max-w-md mx-auto">
+                          Open any Launchpad lead inspector to copy a pre-filled private link (
+                          <code>{emptyHint}</code>) and send it directly to the client.
+                        </p>
+                      </div>
+                    ) : (
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-[#2B2F36] bg-[#E8E3D8]/60 font-mono text-[11px] uppercase text-[#5A606B]">
+                            <th className="py-3 px-4 font-medium">Submitted</th>
+                            <th className="py-3 px-4 font-medium">Client &amp; Business</th>
+                            <th className="py-3 px-4 font-medium">Deliverable</th>
+                            <th className="py-3 px-4 font-medium">Status</th>
+                            <th className="py-3 px-4 font-medium text-right">Workflow Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#D4CFC4] text-sm">
+                          {rows.map((intake) => {
+                            const linked = findLinkedLaunchpad(intake);
+                            const savedDeliv = findSavedDeliverable(intake.id, kind);
+                            const nextLink =
+                              kind === 'menu'
+                                ? buildPreFilledSystemsUrl(intake)
+                                : kind === 'systems'
+                                ? buildPreFilledPricingUrl(intake)
+                                : null;
+                            const nextLinkLabel =
+                              kind === 'menu' ? '04. Systems Link' : '05. Pricing Link';
+                            const promptText =
+                              kind === 'menu'
+                                ? formatMenuForAI(intake as MenuIntakeRecord)
+                                : kind === 'systems'
+                                ? formatSystemsForAI(intake as SystemsIntakeRecord)
+                                : formatPricingForAI(intake as PricingIntakeRecord);
+
+                            return (
+                              <tr key={intake.id} className="hover:bg-[#F4F1EA]/70 transition-colors">
+                                <td className="py-3.5 px-4 font-mono text-xs text-[#5A606B] whitespace-nowrap">
+                                  {formatDate(intake.createdAt)}
+                                </td>
+                                <td className="py-3.5 px-4">
+                                  <p className="font-semibold text-[#2B2F36]">{intake.fullName}</p>
+                                  <p className="text-xs text-[#5A606B]">
+                                    {intake.businessName} · {intake.email}
+                                  </p>
+                                  {linked && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedLead(linked)}
+                                      className="font-mono text-[11px] text-[#C85A28] underline underline-offset-4 hover:text-[#2B2F36] mt-0.5"
+                                    >
+                                      Linked · View Launchpad
+                                    </button>
+                                  )}
+                                </td>
+                                <td className="py-3.5 px-4">
+                                  {savedDeliv ? (
+                                    <span
+                                      className={`font-mono text-[10px] uppercase px-2 py-1 border ${
+                                        savedDeliv.status === 'released'
+                                          ? 'border-[#2B2F36] bg-[#2B2F36] text-[#F4F1EA]'
+                                          : 'border-[#C85A28] bg-[#C85A28]/10 text-[#C85A28]'
+                                      }`}
+                                    >
+                                      {savedDeliv.status === 'released'
+                                        ? 'Released'
+                                        : 'Saved Draft'}
+                                    </span>
+                                  ) : (
+                                    <span className="font-mono text-xs text-[#5A606B]">
+                                      Not Generated
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-3.5 px-4">
+                                  <select
+                                    value={intake.status}
+                                    onChange={(e) =>
+                                      void handleBrickStatusUpdate(
+                                        kind,
+                                        intake.id,
+                                        e.target.value as BrickIntakeStatus
+                                      )
+                                    }
+                                    className="px-2.5 py-1.5 bg-[#F4F1EA] border border-[#D4CFC4] font-mono text-xs text-[#2B2F36]"
+                                  >
+                                    {BRICK_STATUSES.map((st) => (
+                                      <option key={st} value={st}>
+                                        {st}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </td>
+                                <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                                  {nextLink && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void copyWithFeedback(`next_${kind}_${intake.id}`, nextLink)
+                                      }
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D4CFC4] text-xs font-mono text-[#2B2F36] hover:border-[#2B2F36]"
+                                    >
+                                      {copiedId === `next_${kind}_${intake.id}` ? (
+                                        <Check className="w-3.5 h-3.5 text-[#C85A28]" />
+                                      ) : (
+                                        <Link2 className="w-3.5 h-3.5" />
+                                      )}
+                                      {copiedId === `next_${kind}_${intake.id}`
+                                        ? 'Copied'
+                                        : nextLinkLabel}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void copyWithFeedback(`ai_${kind}_${intake.id}`, promptText)
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D4CFC4] text-xs font-mono text-[#2B2F36] hover:border-[#2B2F36]"
+                                  >
+                                    {copiedId === `ai_${kind}_${intake.id}` ? (
+                                      <Check className="w-3.5 h-3.5 text-[#C85A28]" />
+                                    ) : (
+                                      <Copy className="w-3.5 h-3.5" />
+                                    )}
+                                    {copiedId === `ai_${kind}_${intake.id}`
+                                      ? 'Copied AI'
+                                      : 'Copy for AI'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedBrick({
+                                        kind,
+                                        record: intake,
+                                      } as SelectedOperationalBrick)
+                                    }
+                                    className="px-3 py-1.5 bg-[#2B2F36] text-[#F4F1EA] text-xs font-medium hover:bg-[#1e2126]"
+                                  >
+                                    Inspect
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                );
+              })()}
+
+            {/* TAB 6: PARTNER APPLICATIONS */}
             {activeTab === 'partners' && (
               <div className="bg-[#FAF8F4] border border-[#2B2F36] overflow-x-auto">
                 {partners.length === 0 ? (
@@ -1409,6 +1914,62 @@ export function AdminDashboard({
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
+                </div>
+
+                {/* Pre-Filled Client Brick Links (Profit & Quoting Engine) */}
+                <div className="w-full pt-3 border-t border-[#D4CFC4] flex flex-wrap items-center gap-1.5 no-print">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#5A606B] mr-1">
+                    Send Brick Links:
+                  </span>
+                  {(
+                    [
+                      {
+                        key: 'menu',
+                        label: '02. Menu',
+                        en: buildPreFilledMenuUrl(selectedLead, 'en'),
+                        es: buildPreFilledMenuUrl(selectedLead, 'es'),
+                      },
+                      {
+                        key: 'systems',
+                        label: '04. Systems',
+                        en: buildPreFilledSystemsUrl(selectedLead, 'en'),
+                        es: buildPreFilledSystemsUrl(selectedLead, 'es'),
+                      },
+                      {
+                        key: 'pricing',
+                        label: '05. Pricing',
+                        en: buildPreFilledPricingUrl(selectedLead, 'en'),
+                        es: buildPreFilledPricingUrl(selectedLead, 'es'),
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <div key={item.key} className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyWithFeedback(`lead_${item.key}_en_${selectedLead.id}`, item.en)
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 font-mono text-[11px] text-[#2B2F36] hover:bg-[#E8E3D8]"
+                      >
+                        {copiedId === `lead_${item.key}_en_${selectedLead.id}` ? (
+                          <Check className="w-3 h-3 text-[#C85A28]" />
+                        ) : (
+                          <Link2 className="w-3 h-3" />
+                        )}
+                        {item.label}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyWithFeedback(`lead_${item.key}_es_${selectedLead.id}`, item.es)
+                        }
+                        title={`Copy Spanish ${item.label} link`}
+                        className="px-2 py-1 border-l border-[#D4CFC4] font-mono text-[11px] text-[#5A606B] hover:bg-[#E8E3D8] hover:text-[#2B2F36]"
+                      >
+                        {copiedId === `lead_${item.key}_es_${selectedLead.id}` ? '✓' : 'ES'}
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -1980,6 +2541,329 @@ export function AdminDashboard({
           </div>
         </div>
       )}
+
+      {/* 02. MENU / 04. SYSTEMS / 05. PRICING INSPECTOR DRAWER */}
+      {selectedBrick &&
+        (() => {
+          const { kind, record } = selectedBrick;
+          const headerKicker =
+            kind === 'menu'
+              ? 'Block 1: Identity · 02. Menu Intake'
+              : kind === 'systems'
+              ? 'Block 2: Curate · 04. Systems Intake'
+              : 'Block 3: Cashflow · 05. Pricing Intake';
+          const deliverableTitle =
+            kind === 'menu'
+              ? '1-Page 02. Menu Tiered Service Sheet'
+              : kind === 'systems'
+              ? '1-Page 04. Systems Operating Checklist'
+              : '1-Page 05. Pricing Quoting Engine';
+          const copyPromptText =
+            kind === 'menu'
+              ? formatMenuForAI(record)
+              : kind === 'systems'
+              ? formatSystemsForAI(record)
+              : formatPricingForAI(record);
+          const selfUrlEn =
+            kind === 'menu'
+              ? buildPreFilledMenuUrl(record, 'en')
+              : kind === 'systems'
+              ? buildPreFilledSystemsUrl(record, 'en')
+              : buildPreFilledPricingUrl(record, 'en');
+          const selfUrlEs =
+            kind === 'menu'
+              ? buildPreFilledMenuUrl(record, 'es')
+              : kind === 'systems'
+              ? buildPreFilledSystemsUrl(record, 'es')
+              : buildPreFilledPricingUrl(record, 'es');
+
+          const qaRows: { label: string; value: string }[] =
+            kind === 'menu'
+              ? [
+                  { label: 'Q1 · Top Repeatable Services', value: record.q1KeepServices },
+                  { label: 'Q2 · 80/20 Commodity Kill List', value: record.q2KillList },
+                  { label: 'Q3 · Good / Better / Best Tier Ideas', value: record.q3TierIdeas },
+                  { label: 'Q4 · Scope-Creep Fences', value: record.q4ScopeCreepFences },
+                  {
+                    label: 'Q5 · High-Ticket Decoy & Recurring Offer',
+                    value: record.q5DecoyAndRecurring,
+                  },
+                ]
+              : kind === 'systems'
+              ? [
+                  { label: 'Q1 · Core Service to Systematize', value: record.q1TargetService },
+                  { label: 'Q2 · Phase 1 Loadout & Prep', value: record.q2LoadoutPrep },
+                  { label: 'Q3 · Phase 2 Arrival & Battle Rhythm', value: record.q3DeliveryRhythm },
+                  {
+                    label: 'Q4 · Phase 3 Final QA, Photo Proof & Closeout',
+                    value: record.q4FinalQaWalkaway,
+                  },
+                  { label: 'Q5 · Non-Negotiable Day-One Hire Rules', value: record.q5DayOneHireRules },
+                ]
+              : [
+                  { label: 'Q1 · Direct Costs Per Job', value: record.q1DirectCosts },
+                  { label: 'Q2 · Time & Overhead Hours', value: record.q2TimeAndOverhead },
+                  {
+                    label: 'Q3 · Current Rates, 50%+ Margin & Floor',
+                    value: record.q3CurrentRatesAndFloor,
+                  },
+                  {
+                    label: 'Q4 · Complexity Triggers (+50% / +75% / +100%)',
+                    value: record.q4ComplexityTriggers,
+                  },
+                  { label: 'Q5 · Deposit % & Final Balance Rules', value: record.q5DepositAndTerms },
+                ];
+
+          const savedRecord = findSavedDeliverable(record.id, kind);
+          const displayedResult =
+            brickDeliverable || (savedRecord ? deliverableRecordToResult(savedRecord) : null);
+
+          return (
+            <div
+              className="fixed inset-0 z-50 bg-[#2B2F36]/70 flex justify-end"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${headerKicker} inspector`}
+            >
+              <div className="print-brief-surface bg-[#F4F1EA] border-l border-[#2B2F36] w-full max-w-3xl h-full flex flex-col overflow-hidden">
+                <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#D4CFC4] flex items-center justify-between gap-4">
+                  <div>
+                    <p className="font-mono text-[11px] uppercase text-[#C85A28]">{headerKicker}</p>
+                    <h2 className="font-display text-lg font-bold text-[#2B2F36]">
+                      {record.businessName} ({record.fullName})
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2 no-print">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4CFC4] text-xs font-mono text-[#2B2F36] hover:border-[#2B2F36]"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Print Brief
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBrick(null)}
+                      className="w-9 h-9 flex items-center justify-center border border-[#D4CFC4] hover:border-[#2B2F36]"
+                      aria-label="Close brick inspector"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                  <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs space-y-1">
+                      <p className="font-mono text-[#2B2F36]">{record.email}</p>
+                      <p className="font-mono text-[11px] text-[#5A606B]">
+                        Submitted {formatDate(record.createdAt)} · Status: {record.status}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 no-print">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyWithFeedback(`brick_link_en_${record.id}`, selfUrlEn)
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-2 border border-[#D4CFC4] text-xs font-mono text-[#2B2F36] hover:border-[#2B2F36]"
+                      >
+                        {copiedId === `brick_link_en_${record.id}` ? (
+                          <Check className="w-3.5 h-3.5 text-[#C85A28]" />
+                        ) : (
+                          <Link2 className="w-3.5 h-3.5" />
+                        )}
+                        {copiedId === `brick_link_en_${record.id}` ? 'EN Copied' : 'Client Link'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyWithFeedback(`brick_link_es_${record.id}`, selfUrlEs)
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-2 border border-[#D4CFC4] text-xs font-mono text-[#2B2F36] hover:border-[#2B2F36]"
+                      >
+                        {copiedId === `brick_link_es_${record.id}` ? 'ES Copied' : 'ES Link'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyWithFeedback(`drawer_ai_${kind}_${record.id}`, copyPromptText)
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4CFC4] text-xs font-mono text-[#2B2F36] hover:border-[#2B2F36]"
+                      >
+                        {copiedId === `drawer_ai_${kind}_${record.id}` ? (
+                          <Check className="w-3.5 h-3.5 text-[#C85A28]" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        {copiedId === `drawer_ai_${kind}_${record.id}`
+                          ? 'Prompt Copied'
+                          : 'Copy Prompt'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleDeleteRecord(brickCollectionFor(kind), record.id)
+                        }
+                        title="Delete this intake record"
+                        className="inline-flex items-center gap-1 px-2.5 py-2 border border-[#D4CFC4] text-xs font-mono text-[#5A606B] hover:border-[#C85A28] hover:text-[#C85A28]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Saved Deliverable Viewer + Mark Released Controls */}
+                  <div className="bg-[#FAF8F4] border border-[#C85A28] p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-mono text-[11px] uppercase text-[#C85A28]">
+                            Automated Customer Deliverable
+                          </p>
+                          {savedRecord && (
+                            <span
+                              className={`font-mono text-[10px] uppercase px-2 py-0.5 border ${
+                                savedRecord.status === 'released'
+                                  ? 'border-[#2B2F36] bg-[#2B2F36] text-[#F4F1EA]'
+                                  : 'border-[#C85A28] bg-[#C85A28]/10 text-[#C85A28]'
+                              }`}
+                            >
+                              {savedRecord.status === 'released' ? 'Released' : 'Saved Draft'}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-display text-sm font-bold text-[#2B2F36]">
+                          {deliverableTitle}
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {savedRecord && savedRecord.status !== 'released' && (
+                          <button
+                            type="button"
+                            disabled={updatingDeliverableId === savedRecord.id}
+                            onClick={() =>
+                              void handleDeliverableStatusUpdate(savedRecord, 'released')
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2B2F36] text-[#F4F1EA] text-xs font-mono hover:bg-[#1e2126] disabled:opacity-60"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            {updatingDeliverableId === savedRecord.id
+                              ? 'Releasing...'
+                              : 'Mark Released'}
+                          </button>
+                        )}
+                        {savedRecord && savedRecord.status === 'released' && (
+                          <button
+                            type="button"
+                            disabled={updatingDeliverableId === savedRecord.id}
+                            onClick={() =>
+                              void handleDeliverableStatusUpdate(savedRecord, 'draft')
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4CFC4] text-[#5A606B] text-xs font-mono hover:border-[#2B2F36] hover:text-[#2B2F36] disabled:opacity-60"
+                          >
+                            Revert to Draft
+                          </button>
+                        )}
+                        <div className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA] font-mono text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setDeliverableLang('en')}
+                            className={`px-2.5 py-1.5 ${
+                              deliverableLang === 'en'
+                                ? 'bg-[#2B2F36] text-[#F4F1EA]'
+                                : 'text-[#2B2F36]'
+                            }`}
+                          >
+                            EN
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeliverableLang('es')}
+                            className={`px-2.5 py-1.5 ${
+                              deliverableLang === 'es'
+                                ? 'bg-[#2B2F36] text-[#F4F1EA]'
+                                : 'text-[#2B2F36]'
+                            }`}
+                          >
+                            ES
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={generatingBrickDeliverable}
+                          onClick={() => void handleGenerateBrickDeliverable(selectedBrick)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-mono hover:bg-[#AF4C1F] disabled:opacity-60"
+                        >
+                          {generatingBrickDeliverable ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5" />
+                          )}
+                          {generatingBrickDeliverable
+                            ? 'Generating...'
+                            : displayedResult
+                            ? 'Regenerate Sheet'
+                            : 'Generate Sheet Now'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {brickDeliverableError && (
+                      <p className="text-xs text-[#C85A28]">{brickDeliverableError}</p>
+                    )}
+
+                    {displayedResult && (
+                      <DeliverableViewer
+                        result={displayedResult}
+                        meta={{
+                          fullName: record.fullName,
+                          businessName: record.businessName,
+                          email: record.email,
+                        }}
+                        defaultShowQa={true}
+                      />
+                    )}
+                  </div>
+
+                  {/* All 5 Client Intake Answers */}
+                  {qaRows.map((row) => (
+                    <div key={row.label} className="bg-[#FAF8F4] border border-[#D4CFC4] p-4">
+                      <p className="font-mono text-[11px] uppercase text-[#C85A28]">{row.label}</p>
+                      <p className="text-sm text-[#2B2F36] mt-1.5 whitespace-pre-wrap leading-relaxed">
+                        {row.value}
+                      </p>
+                    </div>
+                  ))}
+
+                  {/* Internal QA Notes */}
+                  <div className="bg-[#FAF8F4] border border-[#2B2F36] p-4 space-y-3 no-print">
+                    <label className="block font-display text-sm font-bold text-[#2B2F36]">
+                      Consultant QA Notes ({headerKicker})
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={brickNotesDraft}
+                      onChange={(e) => setBrickNotesDraft(e.target.value)}
+                      maxLength={2000}
+                      placeholder="Capture QA flags, margin checks, or follow-up items before releasing to the client..."
+                      className="w-full px-3 py-2 bg-[#F4F1EA] border border-[#D4CFC4] text-xs outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingBrickNotes}
+                      onClick={() => void handleSaveBrickNotes()}
+                      className="px-4 py-2 bg-[#2B2F36] text-[#F4F1EA] text-xs font-semibold hover:bg-[#1e2126]"
+                    >
+                      {savingBrickNotes ? 'Saving...' : 'Save QA Notes'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
     </div>
   );
 }

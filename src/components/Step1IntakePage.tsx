@@ -34,6 +34,7 @@ interface Step1IntakePageProps {
     email?: string;
   };
   onReturnHome: () => void;
+  onContinueToMenu?: (params: { name: string; business: string; email: string }) => void;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -77,7 +78,11 @@ function createInitialState(params: Step1IntakePageProps['initialParams']): Posi
   };
 }
 
-export function Step1IntakePage({ initialParams, onReturnHome }: Step1IntakePageProps) {
+export function Step1IntakePage({
+  initialParams,
+  onReturnHome,
+  onContinueToMenu,
+}: Step1IntakePageProps) {
   const { lang } = useLanguage();
   const isEs = lang === 'es';
   const { positioningPains, positioningAntiAvatarFlags } = useMemo(
@@ -549,6 +554,40 @@ export function Step1IntakePage({ initialParams, onReturnHome }: Step1IntakePage
                   email: form.email,
                 }}
               />
+            )}
+
+            {onContinueToMenu && (
+              <div className="no-print bg-[#2B2F36] text-[#F4F1EA] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <div className="space-y-1">
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                    {isEs
+                      ? 'Motor de Margen y Cotización · Siguiente Pieza (2 de 4)'
+                      : 'Profit & Quoting Engine · Next Brick (2 of 4)'}
+                  </p>
+                  <h2 className="font-display text-lg sm:text-xl font-bold">
+                    {isEs ? 'Continuar a 02. Menú' : 'Continue to 02. Menu'}
+                  </h2>
+                  <p className="text-xs text-[#E8E3D8]/85 max-w-xl leading-relaxed">
+                    {isEs
+                      ? 'Tu nombre, negocio y correo pasan automáticamente. Arma ahora tus paquetes Bueno / Mejor / Óptimo de alcance fijo y cercos contra extras sin pago.'
+                      : 'Your name, business, and email carry over automatically. Package your Good / Better / Best fixed-scope menu and scope-creep fences next.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onContinueToMenu({
+                      name: form.fullName.trim(),
+                      business: form.businessName.trim(),
+                      email: form.email.trim(),
+                    })
+                  }
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#C85A28] text-[#FAF8F4] text-xs font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap shrink-0"
+                >
+                  {isEs ? 'Ir a 02. Menú' : 'Continue to 02. Menu'}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             )}
           </div>
         ) : (

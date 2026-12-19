@@ -397,7 +397,7 @@ export const PRICING_TIERS_ES: PricingTier[] = [
   {
     id: 'profit-quoting',
     tierLabel: 'Nivel 2 · Mejor',
-    name: 'Motor de Margen y Cotización',
+    name: BUNDLE_MAP['profit-quoting'].nameEs,
     price: BUNDLE_MAP['profit-quoting'].price,
     turnaround: '5–7 días hábiles · Tarifa fija única',
     audience: 'Para Operadores Solos con Fugas de Margen',

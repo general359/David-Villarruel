@@ -36,6 +36,9 @@ interface OwnerTestSandboxProps {
   onOpenAdmin: () => void;
   onOpenLaunchpadModal: () => void;
   onOpenPositioningPage: (params: { name?: string; business?: string; email?: string }) => void;
+  onOpenMenuPage?: (params: { name?: string; business?: string; email?: string }) => void;
+  onOpenSystemsPage?: (params: { name?: string; business?: string; email?: string }) => void;
+  onOpenPricingPage?: (params: { name?: string; business?: string; email?: string }) => void;
   onOpenPartnerModal: () => void;
 }
 
@@ -479,6 +482,9 @@ export function OwnerTestSandbox({
   onOpenAdmin,
   onOpenLaunchpadModal,
   onOpenPositioningPage,
+  onOpenMenuPage,
+  onOpenSystemsPage,
+  onOpenPricingPage,
   onOpenPartnerModal,
 }: OwnerTestSandboxProps) {
   const { lang } = useLanguage();
@@ -841,8 +847,53 @@ export function OwnerTestSandbox({
                 }
                 className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
               >
-                {isEs ? 'Probar Página 01. Posicionamiento' : 'Open 01. Positioning Page'}
+                {isEs ? '01. Posicionamiento' : '01. Positioning'}
               </button>
+              {onOpenMenuPage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenMenuPage({
+                      name: lpForm.fullName,
+                      business: lpForm.businessName,
+                      email: lpForm.email,
+                    })
+                  }
+                  className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
+                >
+                  {isEs ? '02. Menú' : '02. Menu'}
+                </button>
+              )}
+              {onOpenSystemsPage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenSystemsPage({
+                      name: lpForm.fullName,
+                      business: lpForm.businessName,
+                      email: lpForm.email,
+                    })
+                  }
+                  className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
+                >
+                  {isEs ? '04. Sistemas' : '04. Systems'}
+                </button>
+              )}
+              {onOpenPricingPage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenPricingPage({
+                      name: lpForm.fullName,
+                      business: lpForm.businessName,
+                      email: lpForm.email,
+                    })
+                  }
+                  className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
+                >
+                  {isEs ? '05. Precios' : '05. Pricing'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenPartnerModal}

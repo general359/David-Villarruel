@@ -82,6 +82,8 @@ export type DiagnosticStatus =
   | 'Archived';
 
 export type PositioningStatus = 'New' | 'In Synthesis' | 'Charter Delivered' | 'Approved';
+export type BrickIntakeStatus = 'New' | 'In Synthesis' | 'Asset Delivered' | 'Approved';
+export type DeliverableKind = 'launchpad' | 'positioning' | 'menu' | 'systems' | 'pricing';
 export type RevenueTier = 'Solo Operator' | '$100k–$500k' | '$500k–$2M+';
 export type TeamSize = 'Solo' | '1–2 Helpers' | '2–3+ Crews';
 export type ReferralSource =
@@ -158,6 +160,54 @@ export interface PositioningIntakeRecord {
   updatedAt?: Timestamp | null;
 }
 
+export interface MenuIntakeRecord {
+  id: string;
+  fullName: string;
+  businessName: string;
+  email: string;
+  q1KeepServices: string;
+  q2KillList: string;
+  q3TierIdeas: string;
+  q4ScopeCreepFences: string;
+  q5DecoyAndRecurring: string;
+  status: BrickIntakeStatus;
+  adminNotes?: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface SystemsIntakeRecord {
+  id: string;
+  fullName: string;
+  businessName: string;
+  email: string;
+  q1TargetService: string;
+  q2LoadoutPrep: string;
+  q3DeliveryRhythm: string;
+  q4FinalQaWalkaway: string;
+  q5DayOneHireRules: string;
+  status: BrickIntakeStatus;
+  adminNotes?: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface PricingIntakeRecord {
+  id: string;
+  fullName: string;
+  businessName: string;
+  email: string;
+  q1DirectCosts: string;
+  q2TimeAndOverhead: string;
+  q3CurrentRatesAndFloor: string;
+  q4ComplexityTriggers: string;
+  q5DepositAndTerms: string;
+  status: BrickIntakeStatus;
+  adminNotes?: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
 export interface PartnerApplicationRecord {
   id: string;
   fullName: string;
@@ -177,7 +227,7 @@ export type DeliverableStatus = 'draft' | 'released';
 export interface DeliverableRecord {
   id: string;
   submissionId: string;
-  kind: 'launchpad' | 'positioning';
+  kind: DeliverableKind;
   lang: 'en' | 'es';
   businessName: string;
   fullName: string;
@@ -315,7 +365,101 @@ Q7 — ANTI-AVATAR (NIGHTMARE CLIENT FILTER):
 ${antiAvatarText || 'None specified'}`;
 }
 
-export function buildPreFilledPositioningUrl(
+export function formatMenuForAI(data: MenuIntakeRecord): string {
+  return `Sorted Ventures — Block 1: Identity (02. Menu)
+You are a senior operational architect at Sorted Ventures executing Block 1: Identity — 02. Menu.
+Translate these raw client answers into a crisp, 1-page Tiered Productized Service Menu containing:
+1. 80/20 Commodity Kill List (low-margin custom tasks officially eliminated).
+2. Good / Better / Best Fixed-Scope Packages (package name, ideal buyer, crisp inclusions, and hard scope-creep fence for each).
+3. High-Ticket Bespoke Decoy Anchor (name, positioning note, starting price anchor).
+4. Recurring / Continuity Offer (name, cadence, value hook).
+5. Internal Consultant QA Flags.
+
+--- CLIENT RAW 02. MENU ANSWERS ---
+Client Name: ${data.fullName}
+Business Name: ${data.businessName}
+Email: ${data.email}
+
+Q1 — TOP REPEATABLE SERVICES TO PACKAGE:
+${data.q1KeepServices.trim()}
+
+Q2 — 80/20 LOW-MARGIN KILL LIST:
+${data.q2KillList.trim()}
+
+Q3 — GOOD / BETTER / BEST TIER IDEAS:
+${data.q3TierIdeas.trim()}
+
+Q4 — SCOPE-CREEP FENCES (UNPAID EXTRAS TO BLOCK):
+${data.q4ScopeCreepFences.trim()}
+
+Q5 — HIGH-TICKET DECOY ANCHOR & RECURRING OFFER:
+${data.q5DecoyAndRecurring.trim()}`;
+}
+
+export function formatSystemsForAI(data: SystemsIntakeRecord): string {
+  return `Sorted Ventures — Block 2: Curate (04. Systems)
+You are a senior operational architect at Sorted Ventures executing Block 2: Curate — 04. Systems.
+Translate these raw client answers into a field-ready, 1-page Standard Operating Checklist & Day-One Hire Field Guide containing:
+1. Core Service Standard Summary.
+2. Three-Phase Execution Checklist (Phase 1: Loadout/Prep, Phase 2: Arrival & Battle Rhythm, Phase 3: Final QA & Walkaway).
+3. Payment & Review Closeout Trigger.
+4. Day-One Hire Field Guide (non-negotiable rules a new helper or crew must follow from day one).
+5. Internal Consultant QA Flags.
+
+--- CLIENT RAW 04. SYSTEMS ANSWERS ---
+Client Name: ${data.fullName}
+Business Name: ${data.businessName}
+Email: ${data.email}
+
+Q1 — CORE SERVICE TO SYSTEMATIZE:
+${data.q1TargetService.trim()}
+
+Q2 — LOADOUT & PREP ITEMS OFTEN FORGOTTEN:
+${data.q2LoadoutPrep.trim()}
+
+Q3 — ARRIVAL, PROTECTION & DELIVERY RHYTHM:
+${data.q3DeliveryRhythm.trim()}
+
+Q4 — FINAL QA, PHOTO PROOF & PAYMENT/REVIEW CLOSEOUT:
+${data.q4FinalQaWalkaway.trim()}
+
+Q5 — DAY-ONE HIRE NON-NEGOTIABLE RULES:
+${data.q5DayOneHireRules.trim()}`;
+}
+
+export function formatPricingForAI(data: PricingIntakeRecord): string {
+  return `Sorted Ventures — Block 3: Cashflow (05. Pricing)
+You are a senior operational architect at Sorted Ventures executing Block 3: Cashflow — 05. Pricing.
+Translate these raw client answers into a 1-page Flat-Rate Pricing & Complexity Quoting Engine containing:
+1. Walk-Away Minimum Floor & Deposit / Final Balance Rule.
+2. Core Pricing Matrix (tier/item, scope summary, multiplier, 50%+ target gross margin, clear pricing rule).
+3. Complexity Multipliers (+50% rush <72h, +75% heavy prep/restoration, +100% after-hours/difficult site with concrete triggers).
+4. Quick-Quote Script (ready to deliver flat-rate quotes without apologizing or breaking down hourly labor).
+5. Internal Consultant QA Flags.
+
+--- CLIENT RAW 05. PRICING ANSWERS ---
+Client Name: ${data.fullName}
+Business Name: ${data.businessName}
+Email: ${data.email}
+
+Q1 — DIRECT COSTS PER JOB (MATERIALS, CONSUMABLES, PERMITS, HELPERS):
+${data.q1DirectCosts.trim()}
+
+Q2 — TIME & OVERHEAD (PREP, TRAVEL, DELIVERY, CLEANUP):
+${data.q2TimeAndOverhead.trim()}
+
+Q3 — CURRENT RATES, 50%+ MARGIN TARGET & WALK-AWAY FLOOR:
+${data.q3CurrentRatesAndFloor.trim()}
+
+Q4 — COMPLEXITY TRIGGERS (RUSH, HEAVY PREP, AFTER-HOURS, DIFFICULT SITE):
+${data.q4ComplexityTriggers.trim()}
+
+Q5 — DEPOSIT % & FINAL BALANCE RULES:
+${data.q5DepositAndTerms.trim()}`;
+}
+
+function buildPreFilledBrickUrl(
+  hashRoute: 'positioning' | 'menu' | 'systems' | 'pricing-engine',
   lead: {
     fullName: string;
     businessName: string;
@@ -332,7 +476,51 @@ export function buildPreFilledPositioningUrl(
   if (lang === 'es') {
     params.set('lang', 'es');
   }
-  return `${origin}/#positioning?${params.toString()}`;
+  return `${origin}/#${hashRoute}?${params.toString()}`;
+}
+
+export function buildPreFilledPositioningUrl(
+  lead: {
+    fullName: string;
+    businessName: string;
+    email: string;
+  },
+  lang: 'en' | 'es' = 'en'
+): string {
+  return buildPreFilledBrickUrl('positioning', lead, lang);
+}
+
+export function buildPreFilledMenuUrl(
+  lead: {
+    fullName: string;
+    businessName: string;
+    email: string;
+  },
+  lang: 'en' | 'es' = 'en'
+): string {
+  return buildPreFilledBrickUrl('menu', lead, lang);
+}
+
+export function buildPreFilledSystemsUrl(
+  lead: {
+    fullName: string;
+    businessName: string;
+    email: string;
+  },
+  lang: 'en' | 'es' = 'en'
+): string {
+  return buildPreFilledBrickUrl('systems', lead, lang);
+}
+
+export function buildPreFilledPricingUrl(
+  lead: {
+    fullName: string;
+    businessName: string;
+    email: string;
+  },
+  lang: 'en' | 'es' = 'en'
+): string {
+  return buildPreFilledBrickUrl('pricing-engine', lead, lang);
 }
 
 export function computeSevenDayExpiry(isoDate?: string): {

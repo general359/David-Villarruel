@@ -13,19 +13,27 @@ import { LanguageToggle, useLanguage } from './lib/i18n';
 import { AdminDashboard } from './components/AdminDashboard';
 import { KamonMark } from './components/KamonMark';
 import { LegalModal, type LegalDocType } from './components/LegalModal';
+import { MenuIntakePage } from './components/MenuIntakePage';
 import { OwnerTestSandbox } from './components/OwnerTestSandbox';
 import { PartnerApplicationModal } from './components/PartnerApplicationModal';
+import { PricingIntakePage } from './components/PricingIntakePage';
 import { SpiralCanvasDiagram } from './components/SpiralCanvasDiagram';
 import { Step0DiagnosticModal } from './components/Step0DiagnosticModal';
 import { Step1IntakePage } from './components/Step1IntakePage';
+import { SystemsIntakePage } from './components/SystemsIntakePage';
 
 type PublicPage = 'home' | 'spiral' | 'who-we-serve' | 'pricing' | 'about' | 'partners';
+
+type BrickParams = { name?: string; business?: string; email?: string };
 
 type AppRoute =
   | { kind: 'public'; page: PublicPage; openLaunchpad?: boolean }
   | { kind: 'admin' }
   | { kind: 'test' }
-  | { kind: 'positioning'; params: { name?: string; business?: string; email?: string } };
+  | { kind: 'positioning'; params: BrickParams }
+  | { kind: 'menu'; params: BrickParams }
+  | { kind: 'systems'; params: BrickParams }
+  | { kind: 'pricing-engine'; params: BrickParams };
 
 const NAV_ITEMS: {
   page: Exclude<PublicPage, 'home'>;
@@ -55,21 +63,34 @@ function parseHashRoute(): AppRoute {
     return { kind: 'test' };
   }
 
+  const parseBrickParams = (): BrickParams => {
+    const search = queryString ? new URLSearchParams(queryString) : null;
+    return {
+      name: search?.get('name') || undefined,
+      business: search?.get('business') || undefined,
+      email: search?.get('email') || undefined,
+    };
+  };
+
   // Official route: /#positioning (with legacy /#step-1 cleanly redirected to /#positioning)
   if (base === '#positioning' || base === '#step-1') {
     if (base === '#step-1') {
       const targetHash = queryString ? `#positioning?${queryString}` : '#positioning';
       window.history.replaceState(null, '', targetHash);
     }
-    const search = queryString ? new URLSearchParams(queryString) : null;
-    return {
-      kind: 'positioning',
-      params: {
-        name: search?.get('name') || undefined,
-        business: search?.get('business') || undefined,
-        email: search?.get('email') || undefined,
-      },
-    };
+    return { kind: 'positioning', params: parseBrickParams() };
+  }
+
+  if (base === '#menu') {
+    return { kind: 'menu', params: parseBrickParams() };
+  }
+
+  if (base === '#systems') {
+    return { kind: 'systems', params: parseBrickParams() };
+  }
+
+  if (base === '#pricing-engine') {
+    return { kind: 'pricing-engine', params: parseBrickParams() };
   }
 
   // Official route: /#launchpad opens the Launchpad intake immediately
@@ -186,11 +207,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const openPositioningWithParams = (params: {
-    name?: string;
-    business?: string;
-    email?: string;
-  }) => {
+  const openBrickWithParams = (
+    kind: 'positioning' | 'menu' | 'systems' | 'pricing-engine',
+    params: BrickParams
+  ) => {
     setLaunchpadOpen(false);
     const search = new URLSearchParams();
     if (params.name) search.set('name', params.name);
@@ -198,10 +218,17 @@ export default function App() {
     if (params.email) search.set('email', params.email);
     if (lang === 'es') search.set('lang', 'es');
     const qs = search.toString();
-    window.location.hash = qs ? `positioning?${qs}` : 'positioning';
-    setRoute({ kind: 'positioning', params });
+    window.location.hash = qs ? `${kind}?${qs}` : kind;
+    setRoute({ kind, params });
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
+
+  const openPositioningWithParams = (params: BrickParams) =>
+    openBrickWithParams('positioning', params);
+  const openMenuWithParams = (params: BrickParams) => openBrickWithParams('menu', params);
+  const openSystemsWithParams = (params: BrickParams) => openBrickWithParams('systems', params);
+  const openPricingWithParams = (params: BrickParams) =>
+    openBrickWithParams('pricing-engine', params);
 
   if (route.kind === 'admin') {
     return (
@@ -221,6 +248,9 @@ export default function App() {
           onOpenAdmin={openAdminView}
           onOpenLaunchpadModal={() => openLaunchpad('Owner Free Test')}
           onOpenPositioningPage={openPositioningWithParams}
+          onOpenMenuPage={openMenuWithParams}
+          onOpenSystemsPage={openSystemsWithParams}
+          onOpenPricingPage={openPricingWithParams}
           onOpenPartnerModal={() => setPartnerOpen(true)}
         />
         <Step0DiagnosticModal
@@ -237,6 +267,36 @@ export default function App() {
   if (route.kind === 'positioning') {
     return (
       <Step1IntakePage
+        initialParams={route.params}
+        onReturnHome={() => navigateToPage('home')}
+        onContinueToMenu={openMenuWithParams}
+      />
+    );
+  }
+
+  if (route.kind === 'menu') {
+    return (
+      <MenuIntakePage
+        initialParams={route.params}
+        onReturnHome={() => navigateToPage('home')}
+        onContinueToSystems={openSystemsWithParams}
+      />
+    );
+  }
+
+  if (route.kind === 'systems') {
+    return (
+      <SystemsIntakePage
+        initialParams={route.params}
+        onReturnHome={() => navigateToPage('home')}
+        onContinueToPricing={openPricingWithParams}
+      />
+    );
+  }
+
+  if (route.kind === 'pricing-engine') {
+    return (
+      <PricingIntakePage
         initialParams={route.params}
         onReturnHome={() => navigateToPage('home')}
       />

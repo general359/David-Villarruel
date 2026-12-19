@@ -34,6 +34,9 @@ export async function triggerSubmissionWebhook(
   eventType:
     | 'launchpad_intake'
     | 'positioning_01_intake'
+    | 'menu_02_intake'
+    | 'systems_04_intake'
+    | 'pricing_05_intake'
     | 'partner_application'
     | 'invoice_requested',
   payload: Record<string, unknown>
