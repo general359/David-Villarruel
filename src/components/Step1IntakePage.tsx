@@ -561,8 +561,8 @@ export function Step1IntakePage({
                 <div className="space-y-1">
                   <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                     {isEs
-                      ? 'Motor de Margen y Cotización · Siguiente Pieza (2 de 4)'
-                      : 'Profit & Quoting Engine · Next Brick (2 of 4)'}
+                      ? 'Siguiente Pieza de la Espiral · Bloque 1: Identidad'
+                      : 'Next Brick in Spiral · Block 1: Identity'}
                   </p>
                   <h2 className="font-display text-lg sm:text-xl font-bold">
                     {isEs ? 'Continuar a 02. Menú' : 'Continue to 02. Menu'}

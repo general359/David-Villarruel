@@ -37,8 +37,13 @@ interface OwnerTestSandboxProps {
   onOpenLaunchpadModal: () => void;
   onOpenPositioningPage: (params: { name?: string; business?: string; email?: string }) => void;
   onOpenMenuPage?: (params: { name?: string; business?: string; email?: string }) => void;
+  onOpenJourneyPage?: (params: { name?: string; business?: string; email?: string }) => void;
   onOpenSystemsPage?: (params: { name?: string; business?: string; email?: string }) => void;
   onOpenPricingPage?: (params: { name?: string; business?: string; email?: string }) => void;
+  onOpenConnectingPage?: (params: { name?: string; business?: string; email?: string }) => void;
+  onOpenProtectionPage?: (params: { name?: string; business?: string; email?: string }) => void;
+  onOpenScorecardPage?: (params: { name?: string; business?: string; email?: string }) => void;
+  onOpenHorizonPage?: (params: { name?: string; business?: string; email?: string }) => void;
   onOpenPartnerModal: () => void;
 }
 
@@ -483,8 +488,13 @@ export function OwnerTestSandbox({
   onOpenLaunchpadModal,
   onOpenPositioningPage,
   onOpenMenuPage,
+  onOpenJourneyPage,
   onOpenSystemsPage,
   onOpenPricingPage,
+  onOpenConnectingPage,
+  onOpenProtectionPage,
+  onOpenScorecardPage,
+  onOpenHorizonPage,
   onOpenPartnerModal,
 }: OwnerTestSandboxProps) {
   const { lang } = useLanguage();
@@ -864,6 +874,21 @@ export function OwnerTestSandbox({
                   {isEs ? '02. Menú' : '02. Menu'}
                 </button>
               )}
+              {onOpenJourneyPage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenJourneyPage({
+                      name: lpForm.fullName,
+                      business: lpForm.businessName,
+                      email: lpForm.email,
+                    })
+                  }
+                  className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
+                >
+                  {isEs ? '03. Recorrido' : '03. Journey'}
+                </button>
+              )}
               {onOpenSystemsPage && (
                 <button
                   type="button"
@@ -892,6 +917,66 @@ export function OwnerTestSandbox({
                   className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
                 >
                   {isEs ? '05. Precios' : '05. Pricing'}
+                </button>
+              )}
+              {onOpenConnectingPage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenConnectingPage({
+                      name: lpForm.fullName,
+                      business: lpForm.businessName,
+                      email: lpForm.email,
+                    })
+                  }
+                  className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
+                >
+                  {isEs ? '06. Conexión' : '06. Connecting'}
+                </button>
+              )}
+              {onOpenProtectionPage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenProtectionPage({
+                      name: lpForm.fullName,
+                      business: lpForm.businessName,
+                      email: lpForm.email,
+                    })
+                  }
+                  className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
+                >
+                  {isEs ? '07. Protección' : '07. Protection'}
+                </button>
+              )}
+              {onOpenScorecardPage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenScorecardPage({
+                      name: lpForm.fullName,
+                      business: lpForm.businessName,
+                      email: lpForm.email,
+                    })
+                  }
+                  className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
+                >
+                  {isEs ? '08. Tablero' : '08. Scorecard'}
+                </button>
+              )}
+              {onOpenHorizonPage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenHorizonPage({
+                      name: lpForm.fullName,
+                      business: lpForm.businessName,
+                      email: lpForm.email,
+                    })
+                  }
+                  className="px-3 py-2 bg-[#FAF8F4] border border-[#D4CFC4] hover:border-[#2B2F36] font-mono text-xs text-[#2B2F36] whitespace-nowrap"
+                >
+                  {isEs ? 'Horizonte' : 'Horizon'}
                 </button>
               )}
               <button

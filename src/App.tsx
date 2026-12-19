@@ -11,12 +11,17 @@ import { getSortedContent } from './data/getSortedContent';
 import type { SpiralBlockId } from './data/sortedContent';
 import { LanguageToggle, useLanguage } from './lib/i18n';
 import { AdminDashboard } from './components/AdminDashboard';
+import { ConnectingIntakePage } from './components/ConnectingIntakePage';
+import { HorizonIntakePage } from './components/HorizonIntakePage';
+import { JourneyIntakePage } from './components/JourneyIntakePage';
 import { KamonMark } from './components/KamonMark';
 import { LegalModal, type LegalDocType } from './components/LegalModal';
 import { MenuIntakePage } from './components/MenuIntakePage';
 import { OwnerTestSandbox } from './components/OwnerTestSandbox';
 import { PartnerApplicationModal } from './components/PartnerApplicationModal';
 import { PricingIntakePage } from './components/PricingIntakePage';
+import { ProtectionIntakePage } from './components/ProtectionIntakePage';
+import { ScorecardIntakePage } from './components/ScorecardIntakePage';
 import { SpiralCanvasDiagram } from './components/SpiralCanvasDiagram';
 import { Step0DiagnosticModal } from './components/Step0DiagnosticModal';
 import { Step1IntakePage } from './components/Step1IntakePage';
@@ -32,8 +37,13 @@ type AppRoute =
   | { kind: 'test' }
   | { kind: 'positioning'; params: BrickParams }
   | { kind: 'menu'; params: BrickParams }
+  | { kind: 'journey'; params: BrickParams }
   | { kind: 'systems'; params: BrickParams }
-  | { kind: 'pricing-engine'; params: BrickParams };
+  | { kind: 'pricing-engine'; params: BrickParams }
+  | { kind: 'connecting'; params: BrickParams }
+  | { kind: 'protection'; params: BrickParams }
+  | { kind: 'scorecard'; params: BrickParams }
+  | { kind: 'horizon'; params: BrickParams };
 
 const NAV_ITEMS: {
   page: Exclude<PublicPage, 'home'>;
@@ -85,12 +95,32 @@ function parseHashRoute(): AppRoute {
     return { kind: 'menu', params: parseBrickParams() };
   }
 
+  if (base === '#journey') {
+    return { kind: 'journey', params: parseBrickParams() };
+  }
+
   if (base === '#systems') {
     return { kind: 'systems', params: parseBrickParams() };
   }
 
   if (base === '#pricing-engine') {
     return { kind: 'pricing-engine', params: parseBrickParams() };
+  }
+
+  if (base === '#connecting') {
+    return { kind: 'connecting', params: parseBrickParams() };
+  }
+
+  if (base === '#protection') {
+    return { kind: 'protection', params: parseBrickParams() };
+  }
+
+  if (base === '#scorecard') {
+    return { kind: 'scorecard', params: parseBrickParams() };
+  }
+
+  if (base === '#horizon') {
+    return { kind: 'horizon', params: parseBrickParams() };
   }
 
   // Official route: /#launchpad opens the Launchpad intake immediately
@@ -208,7 +238,16 @@ export default function App() {
   };
 
   const openBrickWithParams = (
-    kind: 'positioning' | 'menu' | 'systems' | 'pricing-engine',
+    kind:
+      | 'positioning'
+      | 'menu'
+      | 'journey'
+      | 'systems'
+      | 'pricing-engine'
+      | 'connecting'
+      | 'protection'
+      | 'scorecard'
+      | 'horizon',
     params: BrickParams
   ) => {
     setLaunchpadOpen(false);
@@ -226,9 +265,16 @@ export default function App() {
   const openPositioningWithParams = (params: BrickParams) =>
     openBrickWithParams('positioning', params);
   const openMenuWithParams = (params: BrickParams) => openBrickWithParams('menu', params);
+  const openJourneyWithParams = (params: BrickParams) => openBrickWithParams('journey', params);
   const openSystemsWithParams = (params: BrickParams) => openBrickWithParams('systems', params);
   const openPricingWithParams = (params: BrickParams) =>
     openBrickWithParams('pricing-engine', params);
+  const openConnectingWithParams = (params: BrickParams) =>
+    openBrickWithParams('connecting', params);
+  const openProtectionWithParams = (params: BrickParams) =>
+    openBrickWithParams('protection', params);
+  const openScorecardWithParams = (params: BrickParams) => openBrickWithParams('scorecard', params);
+  const openHorizonWithParams = (params: BrickParams) => openBrickWithParams('horizon', params);
 
   if (route.kind === 'admin') {
     return (
@@ -249,8 +295,13 @@ export default function App() {
           onOpenLaunchpadModal={() => openLaunchpad('Owner Free Test')}
           onOpenPositioningPage={openPositioningWithParams}
           onOpenMenuPage={openMenuWithParams}
+          onOpenJourneyPage={openJourneyWithParams}
           onOpenSystemsPage={openSystemsWithParams}
           onOpenPricingPage={openPricingWithParams}
+          onOpenConnectingPage={openConnectingWithParams}
+          onOpenProtectionPage={openProtectionWithParams}
+          onOpenScorecardPage={openScorecardWithParams}
+          onOpenHorizonPage={openHorizonWithParams}
           onOpenPartnerModal={() => setPartnerOpen(true)}
         />
         <Step0DiagnosticModal
@@ -279,6 +330,16 @@ export default function App() {
       <MenuIntakePage
         initialParams={route.params}
         onReturnHome={() => navigateToPage('home')}
+        onContinueToJourney={openJourneyWithParams}
+      />
+    );
+  }
+
+  if (route.kind === 'journey') {
+    return (
+      <JourneyIntakePage
+        initialParams={route.params}
+        onReturnHome={() => navigateToPage('home')}
         onContinueToSystems={openSystemsWithParams}
       />
     );
@@ -297,6 +358,46 @@ export default function App() {
   if (route.kind === 'pricing-engine') {
     return (
       <PricingIntakePage
+        initialParams={route.params}
+        onReturnHome={() => navigateToPage('home')}
+        onContinueToConnecting={openConnectingWithParams}
+      />
+    );
+  }
+
+  if (route.kind === 'connecting') {
+    return (
+      <ConnectingIntakePage
+        initialParams={route.params}
+        onReturnHome={() => navigateToPage('home')}
+        onContinueToProtection={openProtectionWithParams}
+      />
+    );
+  }
+
+  if (route.kind === 'protection') {
+    return (
+      <ProtectionIntakePage
+        initialParams={route.params}
+        onReturnHome={() => navigateToPage('home')}
+        onContinueToScorecard={openScorecardWithParams}
+      />
+    );
+  }
+
+  if (route.kind === 'scorecard') {
+    return (
+      <ScorecardIntakePage
+        initialParams={route.params}
+        onReturnHome={() => navigateToPage('home')}
+        onContinueToHorizon={openHorizonWithParams}
+      />
+    );
+  }
+
+  if (route.kind === 'horizon') {
+    return (
+      <HorizonIntakePage
         initialParams={route.params}
         onReturnHome={() => navigateToPage('home')}
       />

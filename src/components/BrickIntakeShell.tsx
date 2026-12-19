@@ -4,12 +4,23 @@ import { ArrowLeft, ArrowRight, Check, Loader2, RefreshCw, RotateCcw } from 'luc
 import { triggerSubmissionWebhook } from '../config/siteConfig';
 import {
   generateAutomatedDeliverable,
+  type ConnectingInputPayload,
   type GeneratedDeliverableResult,
+  type HorizonInputPayload,
+  type JourneyInputPayload,
   type MenuInputPayload,
   type PricingInputPayload,
+  type ProtectionInputPayload,
+  type ScorecardInputPayload,
   type SystemsInputPayload,
 } from '../lib/deliverables';
-import { db, generateSafeId, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  db,
+  generateSafeId,
+  handleFirestoreError,
+  OperationType,
+  type ScorecardOperatorMode,
+} from '../lib/firebase';
 import { LanguageToggle, useLanguage } from '../lib/i18n';
 import { DeliverableViewer } from './DeliverableViewer';
 import { KamonMark } from './KamonMark';
@@ -33,14 +44,57 @@ export interface BrickQuestionDef {
   highlightBorder?: boolean;
 }
 
+export interface BrickModeOption {
+  value: ScorecardOperatorMode;
+  labelEn: string;
+  labelEs: string;
+  descEn: string;
+  descEs: string;
+}
+
+export interface BrickModeSelectorDef {
+  field: 'operatorMode';
+  kickerEn: string;
+  kickerEs: string;
+  questionEn: string;
+  questionEs: string;
+  defaultValue: ScorecardOperatorMode;
+  options: [BrickModeOption, BrickModeOption];
+}
+
 export interface BrickIntakeConfig {
-  kind: 'menu' | 'systems' | 'pricing';
-  collectionName: 'menuIntakes' | 'systemsIntakes' | 'pricingIntakes';
+  kind:
+    | 'menu'
+    | 'journey'
+    | 'systems'
+    | 'pricing'
+    | 'connecting'
+    | 'protection'
+    | 'scorecard'
+    | 'horizon';
+  collectionName:
+    | 'menuIntakes'
+    | 'journeyIntakes'
+    | 'systemsIntakes'
+    | 'pricingIntakes'
+    | 'connectingIntakes'
+    | 'protectionIntakes'
+    | 'scorecardIntakes'
+    | 'horizonIntakes';
   idPrefix: string;
   draftKeyPrefix: string;
-  webhookEvent: 'menu_02_intake' | 'systems_04_intake' | 'pricing_05_intake';
+  webhookEvent:
+    | 'menu_02_intake'
+    | 'journey_03_intake'
+    | 'systems_04_intake'
+    | 'pricing_05_intake'
+    | 'connecting_06_intake'
+    | 'protection_07_intake'
+    | 'scorecard_08_intake'
+    | 'horizon_intake';
   headerTagEn: string;
   headerTagEs: string;
+  modeSelector?: BrickModeSelectorDef;
   blockKickerEn: string;
   blockKickerEs: string;
   titleEn: string;
@@ -89,6 +143,7 @@ interface BrickFormState {
   fullName: string;
   businessName: string;
   email: string;
+  selectedMode?: ScorecardOperatorMode;
   answers: Record<string, string>;
 }
 
@@ -104,6 +159,7 @@ function createInitialState(
     fullName: params.name || '',
     businessName: params.business || '',
     email: params.email || '',
+    selectedMode: config.modeSelector?.defaultValue,
     answers,
   };
 }
@@ -135,6 +191,7 @@ export function BrickIntakeShell({
           fullName: parsed.fullName || base.fullName,
           businessName: parsed.businessName || base.businessName,
           email: parsed.email || base.email,
+          selectedMode: parsed.selectedMode || base.selectedMode,
           answers: {
             ...base.answers,
             ...(parsed.answers || {}),
@@ -265,6 +322,16 @@ export function BrickIntakeShell({
           q5DecoyAndRecurring: (snapshot.answers.q5DecoyAndRecurring || '').trim(),
         };
         result = await generateAutomatedDeliverable('menu', lang, payload);
+      } else if (config.kind === 'journey') {
+        const payload: JourneyInputPayload = {
+          ...baseData,
+          q1BookingToStart: (snapshot.answers.q1BookingToStart || '').trim(),
+          q2PrepConfusion: (snapshot.answers.q2PrepConfusion || '').trim(),
+          q3DeliveryTouchpoints: (snapshot.answers.q3DeliveryTouchpoints || '').trim(),
+          q4UpdateChasing: (snapshot.answers.q4UpdateChasing || '').trim(),
+          q5PostJobCloseout: (snapshot.answers.q5PostJobCloseout || '').trim(),
+        };
+        result = await generateAutomatedDeliverable('journey', lang, payload);
       } else if (config.kind === 'systems') {
         const payload: SystemsInputPayload = {
           ...baseData,
@@ -275,7 +342,7 @@ export function BrickIntakeShell({
           q5DayOneHireRules: (snapshot.answers.q5DayOneHireRules || '').trim(),
         };
         result = await generateAutomatedDeliverable('systems', lang, payload);
-      } else {
+      } else if (config.kind === 'pricing') {
         const payload: PricingInputPayload = {
           ...baseData,
           q1DirectCosts: (snapshot.answers.q1DirectCosts || '').trim(),
@@ -285,6 +352,48 @@ export function BrickIntakeShell({
           q5DepositAndTerms: (snapshot.answers.q5DepositAndTerms || '').trim(),
         };
         result = await generateAutomatedDeliverable('pricing', lang, payload);
+      } else if (config.kind === 'connecting') {
+        const payload: ConnectingInputPayload = {
+          ...baseData,
+          q1LeadChannels: (snapshot.answers.q1LeadChannels || '').trim(),
+          q2FirstQuestions: (snapshot.answers.q2FirstQuestions || '').trim(),
+          q3TopObjections: (snapshot.answers.q3TopObjections || '').trim(),
+          q4WhereLeadsGhost: (snapshot.answers.q4WhereLeadsGhost || '').trim(),
+          q5BookingGoal: (snapshot.answers.q5BookingGoal || '').trim(),
+        };
+        result = await generateAutomatedDeliverable('connecting', lang, payload);
+      } else if (config.kind === 'protection') {
+        const payload: ProtectionInputPayload = {
+          ...baseData,
+          q1EntityStructure: (snapshot.answers.q1EntityStructure || '').trim(),
+          q2BankingSeparation: (snapshot.answers.q2BankingSeparation || '').trim(),
+          q3InsuranceCoverage: (snapshot.answers.q3InsuranceCoverage || '').trim(),
+          q4ContractsAndDeposits: (snapshot.answers.q4ContractsAndDeposits || '').trim(),
+          q5NeededAdvisors: (snapshot.answers.q5NeededAdvisors || '').trim(),
+        };
+        result = await generateAutomatedDeliverable('protection', lang, payload);
+      } else if (config.kind === 'scorecard') {
+        const payload: ScorecardInputPayload = {
+          ...baseData,
+          operatorMode:
+            snapshot.selectedMode === 'Multi-Crew Shop' ? 'Multi-Crew Shop' : 'Solo Operator',
+          q1CurrentTracking: (snapshot.answers.q1CurrentTracking || '').trim(),
+          q2WeeklyTargets: (snapshot.answers.q2WeeklyTargets || '').trim(),
+          q3JobMarginVisibility: (snapshot.answers.q3JobMarginVisibility || '').trim(),
+          q4FinancialBlindSpots: (snapshot.answers.q4FinancialBlindSpots || '').trim(),
+          q5CadenceAndCpa: (snapshot.answers.q5CadenceAndCpa || '').trim(),
+        };
+        result = await generateAutomatedDeliverable('scorecard', lang, payload);
+      } else {
+        const payload: HorizonInputPayload = {
+          ...baseData,
+          q1WorkloadCeiling: (snapshot.answers.q1WorkloadCeiling || '').trim(),
+          q2TwelveMonthGoal: (snapshot.answers.q2TwelveMonthGoal || '').trim(),
+          q3NextHireRole: (snapshot.answers.q3NextHireRole || '').trim(),
+          q4DelegationBlockers: (snapshot.answers.q4DelegationBlockers || '').trim(),
+          q5PeerReferralNetwork: (snapshot.answers.q5PeerReferralNetwork || '').trim(),
+        };
+        result = await generateAutomatedDeliverable('horizon', lang, payload);
       }
 
       setDeliverable(result);
@@ -345,7 +454,7 @@ export function BrickIntakeShell({
       answerPayload[q.field] = (form.answers[q.field] || '').trim().slice(0, 2000);
     }
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       fullName: form.fullName.trim().slice(0, 120),
       businessName: form.businessName.trim().slice(0, 140),
       email: form.email.trim().slice(0, 160),
@@ -354,6 +463,10 @@ export function BrickIntakeShell({
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
+    if (config.modeSelector) {
+      payload[config.modeSelector.field] =
+        form.selectedMode || config.modeSelector.defaultValue;
+    }
 
     try {
       await setDoc(doc(db, config.collectionName, intakeId), payload);
@@ -605,6 +718,64 @@ export function BrickIntakeShell({
                 </div>
               </div>
             </section>
+
+            {/* Optional Adaptive Mode Selector (e.g., 08. Scorecard Solo vs. Multi-Crew) */}
+            {config.modeSelector && (
+              <section className="bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-7 space-y-4">
+                <div className="space-y-1">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
+                    {isEs ? config.modeSelector.kickerEs : config.modeSelector.kickerEn}
+                  </span>
+                  <h2 className="font-display text-lg font-bold text-[#2B2F36]">
+                    {isEs ? config.modeSelector.questionEs : config.modeSelector.questionEn}
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {config.modeSelector.options.map((opt) => {
+                    const isSelected =
+                      (form.selectedMode || config.modeSelector?.defaultValue) === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, selectedMode: opt.value }))}
+                        className={`text-left p-4 border transition-colors space-y-1.5 ${
+                          isSelected
+                            ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
+                            : 'bg-[#F4F1EA] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-sm font-bold">
+                            {isEs ? opt.labelEs : opt.labelEn}
+                          </span>
+                          <span
+                            className={`font-mono text-[10px] uppercase ${
+                              isSelected ? 'text-[#C85A28]' : 'text-[#5A606B]'
+                            }`}
+                          >
+                            {isSelected
+                              ? isEs
+                                ? 'Seleccionado'
+                                : 'Selected'
+                              : isEs
+                              ? 'Elegir'
+                              : 'Select'}
+                          </span>
+                        </div>
+                        <p
+                          className={`text-xs leading-relaxed ${
+                            isSelected ? 'text-[#E8E3D8]/90' : 'text-[#5A606B]'
+                          }`}
+                        >
+                          {isEs ? opt.descEs : opt.descEn}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* 5 Domain Questions */}
             {config.questions.map((q) => (

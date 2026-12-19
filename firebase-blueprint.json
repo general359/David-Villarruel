@@ -264,6 +264,216 @@
         "updatedAt"
       ]
     },
+    "JourneyIntake": {
+      "title": "JourneyIntake",
+      "description": "Block 2: Curate — 03. Journey client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "q1BookingToStart": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2PrepConfusion": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3DeliveryTouchpoints": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4UpdateChasing": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5PostJobCloseout": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Asset Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "q1BookingToStart",
+        "q2PrepConfusion",
+        "q3DeliveryTouchpoints",
+        "q4UpdateChasing",
+        "q5PostJobCloseout",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConnectingIntake": {
+      "title": "ConnectingIntake",
+      "description": "Block 3: Cashflow — 06. Connecting (External Sales) client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "q1LeadChannels": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2FirstQuestions": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3TopObjections": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4WhereLeadsGhost": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5BookingGoal": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Asset Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "q1LeadChannels",
+        "q2FirstQuestions",
+        "q3TopObjections",
+        "q4WhereLeadsGhost",
+        "q5BookingGoal",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProtectionIntake": {
+      "title": "ProtectionIntake",
+      "description": "Block 4: Ownership — 07. Protection (Parallel Protection) client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "q1EntityStructure": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2BankingSeparation": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3InsuranceCoverage": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4ContractsAndDeposits": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5NeededAdvisors": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Asset Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "q1EntityStructure",
+        "q2BankingSeparation",
+        "q3InsuranceCoverage",
+        "q4ContractsAndDeposits",
+        "q5NeededAdvisors",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScorecardIntake": {
+      "title": "ScorecardIntake",
+      "description": "Block 4: Ownership — 08. Scorecard (Executive Steering) client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "operatorMode": {
+          "type": "string",
+          "enum": ["Solo Operator", "Multi-Crew Shop"]
+        },
+        "q1CurrentTracking": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2WeeklyTargets": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3JobMarginVisibility": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4FinancialBlindSpots": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5CadenceAndCpa": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Asset Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "operatorMode",
+        "q1CurrentTracking",
+        "q2WeeklyTargets",
+        "q3JobMarginVisibility",
+        "q4FinancialBlindSpots",
+        "q5CadenceAndCpa",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HorizonIntake": {
+      "title": "HorizonIntake",
+      "description": "Outer Ring — Horizon (12-Month Graduation Close) client intake questionnaire submission.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "q1WorkloadCeiling": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q2TwelveMonthGoal": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q3NextHireRole": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q4DelegationBlockers": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "q5PeerReferralNetwork": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Synthesis", "Asset Delivered", "Approved"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "businessName",
+        "email",
+        "q1WorkloadCeiling",
+        "q2TwelveMonthGoal",
+        "q3NextHireRole",
+        "q4DelegationBlockers",
+        "q5PeerReferralNetwork",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "PartnerApplication": {
       "title": "PartnerApplication",
       "description": "Application from a vetted local attorney, commercial insurance broker, CPA/bookkeeper, digital marketer/web partner, or commercial printer.",
@@ -315,7 +525,7 @@
     },
     "Deliverable": {
       "title": "Deliverable",
-      "description": "Persisted AI-generated Launchpad, 01. Positioning, 02. Menu, 04. Systems, or 05. Pricing deliverable linked to a client submission.",
+      "description": "Persisted AI-generated deliverable across Launchpad and all Inside-Out Spiral bricks (01. Positioning through Horizon).",
       "type": "object",
       "properties": {
         "submissionId": {
@@ -326,7 +536,18 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["launchpad", "positioning", "menu", "systems", "pricing"]
+          "enum": [
+            "launchpad",
+            "positioning",
+            "menu",
+            "journey",
+            "systems",
+            "pricing",
+            "connecting",
+            "protection",
+            "scorecard",
+            "horizon"
+          ]
         },
         "lang": {
           "type": "string",
@@ -343,7 +564,7 @@
         },
         "deliverable": {
           "type": "object",
-          "description": "Structured Launchpad, Positioning, Menu, Systems, or Pricing deliverable payload"
+          "description": "Structured 1-page deliverable payload for Launchpad or any Spiral brick (01–08 + Horizon)"
         },
         "status": {
           "type": "string",
@@ -390,6 +611,10 @@
       "schema": { "$ref": "#/entities/MenuIntake" },
       "description": "02. Menu client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
     },
+    "/journeyIntakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/JourneyIntake" },
+      "description": "03. Journey client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
     "/systemsIntakes/{intakeId}": {
       "schema": { "$ref": "#/entities/SystemsIntake" },
       "description": "04. Systems client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
@@ -398,13 +623,29 @@
       "schema": { "$ref": "#/entities/PricingIntake" },
       "description": "05. Pricing client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
     },
+    "/connectingIntakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/ConnectingIntake" },
+      "description": "06. Connecting client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
+    "/protectionIntakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/ProtectionIntake" },
+      "description": "07. Protection client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
+    "/scorecardIntakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/ScorecardIntake" },
+      "description": "08. Scorecard client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
+    "/horizonIntakes/{intakeId}": {
+      "schema": { "$ref": "#/entities/HorizonIntake" },
+      "description": "Horizon graduation client intakes; creatable via private shareable link, readable/updatable strictly by verified admins."
+    },
     "/partnerApplications/{applicationId}": {
       "schema": { "$ref": "#/entities/PartnerApplication" },
       "description": "Local VIP partner ecosystem applications; publicly creatable with strict validation, readable/updatable strictly by verified admins."
     },
     "/deliverables/{deliverableId}": {
       "schema": { "$ref": "#/entities/Deliverable" },
-      "description": "Generated Launchpad, Positioning, Menu, Systems, and Pricing deliverables; publicly creatable as draft with strict bounds for testing, readable/updatable/deletable strictly by verified admins."
+      "description": "Generated Launchpad and Spiral brick deliverables; publicly creatable as draft with strict bounds for testing, readable/updatable/deletable strictly by verified admins."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

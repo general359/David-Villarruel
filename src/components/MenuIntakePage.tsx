@@ -3,7 +3,7 @@ import { BrickIntakeShell, type BrickClientParams, type BrickIntakeConfig } from
 interface MenuIntakePageProps {
   initialParams: BrickClientParams;
   onReturnHome: () => void;
-  onContinueToSystems?: (params: { name: string; business: string; email: string }) => void;
+  onContinueToJourney?: (params: { name: string; business: string; email: string }) => void;
 }
 
 const MENU_CONFIG: BrickIntakeConfig = {
@@ -113,30 +113,30 @@ const MENU_CONFIG: BrickIntakeConfig = {
     },
   ],
   nextBrick: {
-    kickerEn: 'Profit & Quoting Engine · Next Brick (3 of 4)',
-    kickerEs: 'Motor de Margen y Cotización · Siguiente Pieza (3 de 4)',
-    titleEn: 'Continue to 04. Systems',
-    titleEs: 'Continuar a 04. Sistemas',
+    kickerEn: 'Next Brick in Spiral · Block 2: Curate',
+    kickerEs: 'Siguiente Pieza de la Espiral · Bloque 2: Experiencia',
+    titleEn: 'Continue to 03. Journey',
+    titleEs: 'Continuar a 03. Recorrido',
     descEn:
-      'Your name, business, and email carry over automatically. Lock in your 3-phase execution checklist and Day-One hire field guide next.',
+      'Your name, business, and email carry over automatically. Map your 4-stage client journey and "What to Expect" sheet so clients show up prepared and stop chasing updates.',
     descEs:
-      'Tu nombre, negocio y correo se transfieren automáticamente. Documenta ahora tu lista de ejecución en 3 fases y guía Día Uno.',
-    ctaEn: 'Continue to 04. Systems',
-    ctaEs: 'Ir a 04. Sistemas',
+      'Tu nombre, negocio y correo se transfieren automáticamente. Diseña tu recorrido en 4 etapas y el mapa "Qué Esperar" para que el cliente llegue preparado.',
+    ctaEn: 'Continue to 03. Journey',
+    ctaEs: 'Ir a 03. Recorrido',
   },
 };
 
 export function MenuIntakePage({
   initialParams,
   onReturnHome,
-  onContinueToSystems,
+  onContinueToJourney,
 }: MenuIntakePageProps) {
   return (
     <BrickIntakeShell
       config={MENU_CONFIG}
       initialParams={initialParams}
       onReturnHome={onReturnHome}
-      onContinueNext={onContinueToSystems}
+      onContinueNext={onContinueToJourney}
     />
   );
 }

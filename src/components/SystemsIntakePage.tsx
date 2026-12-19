@@ -15,7 +15,7 @@ const SYSTEMS_CONFIG: BrickIntakeConfig = {
   headerTagEn: '04. Systems Intake',
   headerTagEs: '04. Sistemas',
   blockKickerEn: 'Block 2: Curate · Private Client Worksheet',
-  blockKickerEs: 'Bloque 2: Curar · Hoja Privada de Cliente',
+  blockKickerEs: 'Bloque 2: Experiencia · Hoja Privada de Cliente',
   titleEn: '04. Systems',
   titleEs: '04. Sistemas',
   introEn:
@@ -113,14 +113,14 @@ const SYSTEMS_CONFIG: BrickIntakeConfig = {
     },
   ],
   nextBrick: {
-    kickerEn: 'Profit & Quoting Engine · Final Brick (4 of 4)',
-    kickerEs: 'Motor de Margen y Cotización · Última Pieza (4 de 4)',
+    kickerEn: 'Next Brick in Spiral · Block 3: Cashflow',
+    kickerEs: 'Siguiente Pieza de la Espiral · Bloque 3: Flujo',
     titleEn: 'Continue to 05. Pricing',
     titleEs: 'Continuar a 05. Precios',
     descEn:
-      'Complete the Profit & Quoting Engine by locking in your 50%+ gross margin matrix, walk-away minimum floor, and automatic complexity multipliers.',
+      'Lock in your 50%+ gross margin matrix, walk-away minimum floor, and automatic complexity multipliers before turning on external sales.',
     descEs:
-      'Completa el Motor de Margen y Cotización definiendo tu matriz con 50%+ de margen bruto, piso mínimo y multiplicadores automáticos de complejidad.',
+      'Define tu matriz con 50%+ de margen bruto, piso mínimo y multiplicadores automáticos de complejidad antes de activar ventas externas.',
     ctaEn: 'Continue to 05. Pricing',
     ctaEs: 'Ir a 05. Precios',
   },

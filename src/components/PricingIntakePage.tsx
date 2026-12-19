@@ -3,6 +3,7 @@ import { BrickIntakeShell, type BrickClientParams, type BrickIntakeConfig } from
 interface PricingIntakePageProps {
   initialParams: BrickClientParams;
   onReturnHome: () => void;
+  onContinueToConnecting?: (params: { name: string; business: string; email: string }) => void;
 }
 
 const PRICING_CONFIG: BrickIntakeConfig = {
@@ -113,14 +114,31 @@ const PRICING_CONFIG: BrickIntakeConfig = {
       errorEs: 'Indica tu porcentaje de anticipo y regla de cobro del saldo final.',
     },
   ],
+  nextBrick: {
+    kickerEn: 'Next Brick in Spiral · Block 3: Cashflow (External Sales)',
+    kickerEs: 'Siguiente Pieza de la Espiral · Bloque 3: Flujo (Ventas Externas)',
+    titleEn: 'Continue to 06. Connecting',
+    titleEs: 'Continuar a 06. Conexión',
+    descEn:
+      'Now that your internal margins and quoting rules are locked, build your 15-second lead triage scripts, 4-phase consultative playbook, and zero-discount objection cards.',
+    descEs:
+      'Ahora que tu margen y cotización están firmes, construye tus respuestas de filtro en 15 segundos, manual consultivo en 4 fases y tarjetas anti-objeciones sin descuentos.',
+    ctaEn: 'Continue to 06. Connecting',
+    ctaEs: 'Ir a 06. Conexión',
+  },
 };
 
-export function PricingIntakePage({ initialParams, onReturnHome }: PricingIntakePageProps) {
+export function PricingIntakePage({
+  initialParams,
+  onReturnHome,
+  onContinueToConnecting,
+}: PricingIntakePageProps) {
   return (
     <BrickIntakeShell
       config={PRICING_CONFIG}
       initialParams={initialParams}
       onReturnHome={onReturnHome}
+      onContinueNext={onContinueToConnecting}
     />
   );
 }

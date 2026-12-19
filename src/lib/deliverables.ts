@@ -1,4 +1,4 @@
-import type { DeliverableKind, IdealBuyerProfile } from './firebase';
+import type { DeliverableKind, IdealBuyerProfile, ScorecardOperatorMode } from './firebase';
 import type { Lang } from './i18n';
 
 export interface LaunchpadBuyerSegment {
@@ -125,6 +125,111 @@ export interface PricingDeliverable {
   consultantQaFlags: string[];
 }
 
+export interface JourneyStage {
+  stageLabel: string;
+  internalAction: string;
+  clientTouchpoint: string;
+}
+
+export interface JourneyWhatToExpectMap {
+  headline: string;
+  introNote: string;
+  clientSteps: string[];
+  prepReminders: string[];
+}
+
+export interface JourneyDeliverable {
+  documentTitle: string;
+  journeyStages: JourneyStage[];
+  whatToExpectMap: JourneyWhatToExpectMap;
+  consultantQaFlags: string[];
+}
+
+export interface ConnectingTriageScript {
+  channel: string;
+  trigger: string;
+  script: string;
+}
+
+export interface ConnectingSalesPhase {
+  phaseLabel: string;
+  objective: string;
+  talkTrack: string;
+}
+
+export interface ConnectingObjectionCard {
+  objection: string;
+  firmCounterScript: string;
+  pivotToDeposit: string;
+}
+
+export interface ConnectingDeliverable {
+  documentTitle: string;
+  triageAutoResponders: ConnectingTriageScript[];
+  salesPlaybookPhases: ConnectingSalesPhase[];
+  objectionCounterCards: ConnectingObjectionCard[];
+  consultantQaFlags: string[];
+}
+
+export interface ProtectionAuditRow {
+  riskArea: string;
+  currentGap: string;
+  immediateAction: string;
+}
+
+export interface ProtectionPartnerHandoff {
+  partnerNode: string;
+  priority: string;
+  triggerReason: string;
+}
+
+export interface ProtectionDeliverable {
+  documentTitle: string;
+  entityAndBankingChecklist: string[];
+  insuranceAndContractAudit: ProtectionAuditRow[];
+  vipPartnerHandoffPlan: ProtectionPartnerHandoff[];
+  marketingGateReminder: string;
+  consultantQaFlags: string[];
+}
+
+export interface ScorecardMetricRow {
+  lens: string;
+  metricName: string;
+  targetBenchmark: string;
+  dataSource: string;
+  actionTrigger: string;
+}
+
+export interface ScorecardDeliverable {
+  documentTitle: string;
+  scorecardMode: ScorecardOperatorMode;
+  weeklyCadenceSummary: string;
+  metrics: ScorecardMetricRow[];
+  qboAndCpaHandoffSpec: string;
+  consultantQaFlags: string[];
+}
+
+export interface HorizonCapacityMilestone {
+  triggerThreshold: string;
+  raiseRatesOrHireAction: string;
+  targetRoleOrShift: string;
+}
+
+export interface HorizonReferralPrompt {
+  headline: string;
+  introMessageTemplate: string;
+  idealPeers: string[];
+}
+
+export interface HorizonDeliverable {
+  documentTitle: string;
+  twelveMonthNorthStar: string;
+  capacityAndHiringRoadmap: HorizonCapacityMilestone[];
+  alumniVipPartnerAccess: string[];
+  referralReciprocityPrompt: HorizonReferralPrompt;
+  consultantQaFlags: string[];
+}
+
 export interface LaunchpadInputPayload {
   fullName: string;
   businessName: string;
@@ -193,12 +298,85 @@ export interface PricingInputPayload {
   q5DepositAndTerms: string;
 }
 
+export interface JourneyInputPayload {
+  fullName: string;
+  businessName: string;
+  email?: string;
+  q1BookingToStart: string;
+  q2PrepConfusion: string;
+  q3DeliveryTouchpoints: string;
+  q4UpdateChasing: string;
+  q5PostJobCloseout: string;
+}
+
+export interface ConnectingInputPayload {
+  fullName: string;
+  businessName: string;
+  email?: string;
+  q1LeadChannels: string;
+  q2FirstQuestions: string;
+  q3TopObjections: string;
+  q4WhereLeadsGhost: string;
+  q5BookingGoal: string;
+}
+
+export interface ProtectionInputPayload {
+  fullName: string;
+  businessName: string;
+  email?: string;
+  q1EntityStructure: string;
+  q2BankingSeparation: string;
+  q3InsuranceCoverage: string;
+  q4ContractsAndDeposits: string;
+  q5NeededAdvisors: string;
+}
+
+export interface ScorecardInputPayload {
+  fullName: string;
+  businessName: string;
+  email?: string;
+  operatorMode: ScorecardOperatorMode;
+  q1CurrentTracking: string;
+  q2WeeklyTargets: string;
+  q3JobMarginVisibility: string;
+  q4FinancialBlindSpots: string;
+  q5CadenceAndCpa: string;
+}
+
+export interface HorizonInputPayload {
+  fullName: string;
+  businessName: string;
+  email?: string;
+  q1WorkloadCeiling: string;
+  q2TwelveMonthGoal: string;
+  q3NextHireRole: string;
+  q4DelegationBlockers: string;
+  q5PeerReferralNetwork: string;
+}
+
 export type AnyDeliverablePayload =
   | LaunchpadDeliverable
   | PositioningDeliverable
   | MenuDeliverable
+  | JourneyDeliverable
   | SystemsDeliverable
-  | PricingDeliverable;
+  | PricingDeliverable
+  | ConnectingDeliverable
+  | ProtectionDeliverable
+  | ScorecardDeliverable
+  | HorizonDeliverable;
+
+export type AnyInputPayload =
+  | LaunchpadInputPayload
+  | PositioningInputPayload
+  | MenuInputPayload
+  | JourneyInputPayload
+  | SystemsInputPayload
+  | PricingInputPayload
+  | ConnectingInputPayload
+  | ProtectionInputPayload
+  | ScorecardInputPayload
+  | HorizonInputPayload;
 
 export type GeneratedDeliverableResult =
   | {
@@ -220,6 +398,12 @@ export type GeneratedDeliverableResult =
       deliverable: MenuDeliverable;
     }
   | {
+      kind: 'journey';
+      lang: Lang;
+      generatedAt: string;
+      deliverable: JourneyDeliverable;
+    }
+  | {
       kind: 'systems';
       lang: Lang;
       generatedAt: string;
@@ -230,6 +414,30 @@ export type GeneratedDeliverableResult =
       lang: Lang;
       generatedAt: string;
       deliverable: PricingDeliverable;
+    }
+  | {
+      kind: 'connecting';
+      lang: Lang;
+      generatedAt: string;
+      deliverable: ConnectingDeliverable;
+    }
+  | {
+      kind: 'protection';
+      lang: Lang;
+      generatedAt: string;
+      deliverable: ProtectionDeliverable;
+    }
+  | {
+      kind: 'scorecard';
+      lang: Lang;
+      generatedAt: string;
+      deliverable: ScorecardDeliverable;
+    }
+  | {
+      kind: 'horizon';
+      lang: Lang;
+      generatedAt: string;
+      deliverable: HorizonDeliverable;
     };
 
 export async function generateAutomatedDeliverable(
@@ -253,6 +461,11 @@ export async function generateAutomatedDeliverable(
   data: MenuInputPayload
 ): Promise<{ kind: 'menu'; lang: Lang; generatedAt: string; deliverable: MenuDeliverable }>;
 export async function generateAutomatedDeliverable(
+  kind: 'journey',
+  lang: Lang,
+  data: JourneyInputPayload
+): Promise<{ kind: 'journey'; lang: Lang; generatedAt: string; deliverable: JourneyDeliverable }>;
+export async function generateAutomatedDeliverable(
   kind: 'systems',
   lang: Lang,
   data: SystemsInputPayload
@@ -263,14 +476,44 @@ export async function generateAutomatedDeliverable(
   data: PricingInputPayload
 ): Promise<{ kind: 'pricing'; lang: Lang; generatedAt: string; deliverable: PricingDeliverable }>;
 export async function generateAutomatedDeliverable(
+  kind: 'connecting',
+  lang: Lang,
+  data: ConnectingInputPayload
+): Promise<{
+  kind: 'connecting';
+  lang: Lang;
+  generatedAt: string;
+  deliverable: ConnectingDeliverable;
+}>;
+export async function generateAutomatedDeliverable(
+  kind: 'protection',
+  lang: Lang,
+  data: ProtectionInputPayload
+): Promise<{
+  kind: 'protection';
+  lang: Lang;
+  generatedAt: string;
+  deliverable: ProtectionDeliverable;
+}>;
+export async function generateAutomatedDeliverable(
+  kind: 'scorecard',
+  lang: Lang,
+  data: ScorecardInputPayload
+): Promise<{
+  kind: 'scorecard';
+  lang: Lang;
+  generatedAt: string;
+  deliverable: ScorecardDeliverable;
+}>;
+export async function generateAutomatedDeliverable(
+  kind: 'horizon',
+  lang: Lang,
+  data: HorizonInputPayload
+): Promise<{ kind: 'horizon'; lang: Lang; generatedAt: string; deliverable: HorizonDeliverable }>;
+export async function generateAutomatedDeliverable(
   kind: DeliverableKind,
   lang: Lang,
-  data:
-    | LaunchpadInputPayload
-    | PositioningInputPayload
-    | MenuInputPayload
-    | SystemsInputPayload
-    | PricingInputPayload
+  data: AnyInputPayload
 ): Promise<GeneratedDeliverableResult> {
   const response = await fetch('/api/deliverables/generate', {
     method: 'POST',
@@ -564,6 +807,70 @@ export function buildStandaloneDeliverableHtml(
       </section>
       ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
+  } else if (result.kind === 'journey') {
+    suffix = 'client-journey-blueprint';
+    const d = result.deliverable;
+    const stagesHtml = d.journeyStages
+      .map(
+        (st) => `
+        <tr>
+          <td><strong>${escapeHtml(st.stageLabel)}</strong></td>
+          <td>${escapeHtml(st.internalAction)}</td>
+          <td>${escapeHtml(st.clientTouchpoint)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const clientStepsHtml = d.whatToExpectMap.clientSteps
+      .map((s, idx) => `<li><strong>0${idx + 1}.</strong> ${escapeHtml(s)}</li>`)
+      .join('');
+    const prepRemindersHtml = d.whatToExpectMap.prepReminders
+      .map((r) => `<li>+ ${escapeHtml(r)}</li>`)
+      .join('');
+
+    bodyHtml = `
+      <header class="doc-header">
+        <div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 2: EXPERIENCIA · 03. RECORRIDO' : 'BLOCK 2: CURATE · 03. JOURNEY'}</div>
+          <h1>${escapeHtml(d.documentTitle)}</h1>
+        </div>
+        <div class="meta">
+          <div>${escapeHtml(meta.businessName)}</div>
+          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
+        </div>
+      </header>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '01 · Plano Operativo del Recorrido en 4 Etapas' : '01 · 4-Stage Operational Journey Blueprint'}</div>
+        <table>
+          <thead>
+            <tr>
+              <th>${isEs ? 'Etapa' : 'Stage'}</th>
+              <th>${isEs ? 'Acción Interna del Operador' : 'Internal Operator Action'}</th>
+              <th>${isEs ? 'Punto de Contacto al Cliente' : 'Proactive Client Touchpoint'}</th>
+            </tr>
+          </thead>
+          <tbody>${stagesHtml}</tbody>
+        </table>
+      </section>
+
+      <section class="section bundle">
+        <div class="kicker">${isEs ? '02 · Mapa Cliente "Qué Esperar" (Listo Para Enviar Tras Reserva)' : '02 · Client-Facing "What to Expect" Map (Send Right After Booking)'}</div>
+        <h2 style="margin-bottom:8px;">${escapeHtml(d.whatToExpectMap.headline)}</h2>
+        <p class="muted" style="margin-bottom:14px;">${escapeHtml(d.whatToExpectMap.introNote)}</p>
+        <div class="grid-2">
+          <div class="card">
+            <div class="kicker">${isEs ? 'Tu Camino Paso a Paso' : 'Your Step-by-Step Path'}</div>
+            <ul class="clean-list">${clientStepsHtml}</ul>
+          </div>
+          <div class="card">
+            <div class="kicker">${isEs ? 'Lista Rápida de Preparación' : 'Quick Prep Reminders'}</div>
+            <ul class="clean-list">${prepRemindersHtml}</ul>
+          </div>
+        </div>
+      </section>
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
+    `;
   } else if (result.kind === 'systems') {
     suffix = 'operating-checklist';
     const d = result.deliverable;
@@ -591,7 +898,7 @@ export function buildStandaloneDeliverableHtml(
     bodyHtml = `
       <header class="doc-header">
         <div>
-          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 2: CURAR · 04. SISTEMAS' : 'BLOCK 2: CURATE · 04. SYSTEMS'}</div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 2: EXPERIENCIA · 04. SISTEMAS' : 'BLOCK 2: CURATE · 04. SYSTEMS'}</div>
           <h1>${escapeHtml(d.documentTitle)}</h1>
         </div>
         <div class="meta">
@@ -621,7 +928,7 @@ export function buildStandaloneDeliverableHtml(
       </section>
       ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
-  } else {
+  } else if (result.kind === 'pricing') {
     suffix = 'pricing-quoting-engine';
     const d = result.deliverable;
     const matrixRows = d.corePricingMatrix
@@ -697,6 +1004,290 @@ export function buildStandaloneDeliverableHtml(
       <section class="section script-box">
         <div class="kicker">${isEs ? 'Guion de Cotización Rápida (Tarifa Fija)' : 'Quick-Quote Flat-Rate Script'}</div>
         <p style="margin:0;">"${escapeHtml(d.quickQuoteScript)}"</p>
+      </section>
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
+    `;
+  } else if (result.kind === 'connecting') {
+    suffix = 'external-sales-playbook';
+    const d = result.deliverable;
+    const triageHtml = d.triageAutoResponders
+      .map(
+        (t) => `
+        <div class="card">
+          <div class="kicker">${escapeHtml(t.channel)}</div>
+          <p class="muted" style="margin-bottom:8px;"><strong>${isEs ? 'Uso:' : 'Trigger:'}</strong> ${escapeHtml(t.trigger)}</p>
+          <p style="margin:0;font-size:13px;">"${escapeHtml(t.script)}"</p>
+        </div>`
+      )
+      .join('');
+
+    const playbookRows = d.salesPlaybookPhases
+      .map(
+        (p) => `
+        <tr>
+          <td><strong>${escapeHtml(p.phaseLabel)}</strong></td>
+          <td>${escapeHtml(p.objective)}</td>
+          <td>"${escapeHtml(p.talkTrack)}"</td>
+        </tr>`
+      )
+      .join('');
+
+    const objectionHtml = d.objectionCounterCards
+      .map(
+        (o) => `
+        <div class="card redzone">
+          <div class="card-title">${escapeHtml(o.objection)}</div>
+          <p style="margin:0 0 8px;font-size:13px;">"${escapeHtml(o.firmCounterScript)}"</p>
+          <p class="muted"><strong>${isEs ? 'Giro al Anticipo:' : 'Pivot to Deposit:'}</strong> ${escapeHtml(o.pivotToDeposit)}</p>
+        </div>`
+      )
+      .join('');
+
+    bodyHtml = `
+      <header class="doc-header">
+        <div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 3: FLUJO DE CAJA · 06. CONEXIÓN' : 'BLOCK 3: CASHFLOW · 06. CONNECTING'}</div>
+          <h1>${escapeHtml(d.documentTitle)}</h1>
+        </div>
+        <div class="meta">
+          <div>${escapeHtml(meta.businessName)}</div>
+          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
+        </div>
+      </header>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '01 · Respuestas Automáticas de Filtro en 15 Segundos' : '01 · 15-Second Triage Auto-Responders'}</div>
+        <div class="grid-3">${triageHtml}</div>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '02 · Manual Consultivo de Ventas en 4 Fases' : '02 · 4-Phase Consultative Sales Playbook'}</div>
+        <table>
+          <thead>
+            <tr>
+              <th>${isEs ? 'Fase' : 'Phase'}</th>
+              <th>${isEs ? 'Objetivo' : 'Objective'}</th>
+              <th>${isEs ? 'Guion Directo' : 'Talk Track'}</th>
+            </tr>
+          </thead>
+          <tbody>${playbookRows}</tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '03 · Tarjetas Anti-Objeciones de Precio (Cero Descuentos)' : '03 · Price Objection Counter Cards (Zero Discounting)'}</div>
+        <div class="grid-3">${objectionHtml}</div>
+      </section>
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
+    `;
+  } else if (result.kind === 'protection') {
+    suffix = 'protection-partner-plan';
+    const d = result.deliverable;
+    const checklistHtml = d.entityAndBankingChecklist
+      .map((item) => `<li class="check-item"><span class="checkbox">[ ]</span> <span>${escapeHtml(item)}</span></li>`)
+      .join('');
+
+    const auditRows = d.insuranceAndContractAudit
+      .map(
+        (row) => `
+        <tr>
+          <td><strong>${escapeHtml(row.riskArea)}</strong></td>
+          <td>${escapeHtml(row.currentGap)}</td>
+          <td>${escapeHtml(row.immediateAction)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const partnerRows = d.vipPartnerHandoffPlan
+      .map(
+        (p) => `
+        <tr>
+          <td><strong>${escapeHtml(p.partnerNode)}</strong></td>
+          <td class="mono-line">${escapeHtml(p.priority)}</td>
+          <td>${escapeHtml(p.triggerReason)}</td>
+        </tr>`
+      )
+      .join('');
+
+    bodyHtml = `
+      <header class="doc-header">
+        <div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 4: PROPIEDAD · 07. PROTECCIÓN' : 'BLOCK 4: OWNERSHIP · 07. PROTECTION'}</div>
+          <h1>${escapeHtml(d.documentTitle)}</h1>
+        </div>
+        <div class="meta">
+          <div>${escapeHtml(meta.businessName)}</div>
+          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
+        </div>
+      </header>
+
+      <section class="section card">
+        <div class="kicker">${isEs ? '01 · Lista de Entidad Legal y Separación Bancaria (Profit First)' : '01 · Entity & Profit First Banking Separation Checklist'}</div>
+        <ul class="clean-list">${checklistHtml}</ul>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '02 · Auditoría de Brechas de Seguros y Contratos' : '02 · Insurance & Contract Gap Audit'}</div>
+        <table>
+          <thead>
+            <tr>
+              <th>${isEs ? 'Área de Riesgo' : 'Risk Area'}</th>
+              <th>${isEs ? 'Brecha Actual' : 'Current Gap'}</th>
+              <th>${isEs ? 'Acción Inmediata' : 'Immediate Action'}</th>
+            </tr>
+          </thead>
+          <tbody>${auditRows}</tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '03 · Plan de Enlace con Red Local VIP (5 Nodos Verificados)' : '03 · Recommended VIP Local Partner Handoff Plan (5 Vetted Nodes)'}</div>
+        <table>
+          <thead>
+            <tr>
+              <th>${isEs ? 'Especialista Local' : 'Vetted Local Node'}</th>
+              <th>${isEs ? 'Prioridad' : 'Priority'}</th>
+              <th>${isEs ? 'Motivo de Activación' : 'Trigger Reason'}</th>
+            </tr>
+          </thead>
+          <tbody>${partnerRows}</tbody>
+        </table>
+      </section>
+
+      <section class="section bundle">
+        <div class="kicker">${isEs ? '04 · Regla de Activación de Marketing' : '04 · Marketing Activation Gate'}</div>
+        <p class="strong" style="margin:0;">${escapeHtml(d.marketingGateReminder)}</p>
+      </section>
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
+    `;
+  } else if (result.kind === 'scorecard') {
+    suffix = 'executive-scorecard';
+    const d = result.deliverable;
+    const isMultiCrew = d.scorecardMode === 'Multi-Crew Shop';
+    const modeLabel = isMultiCrew
+      ? isEs
+        ? 'Taller Multi-Cuadrilla · Tablero 3 Lentes'
+        : 'Multi-Crew Shop · 3-Lens Adaptive Scorecard'
+      : isEs
+      ? 'Operador Independiente · Pulso Semanal 15 Min'
+      : 'Solo Operator · 15-Minute Weekly Solo Pulse';
+
+    const metricRows = d.metrics
+      .map(
+        (m) => `
+        <tr>
+          <td class="mono-line">${escapeHtml(m.lens)}</td>
+          <td><strong>${escapeHtml(m.metricName)}</strong></td>
+          <td class="mono-line">${escapeHtml(m.targetBenchmark)}</td>
+          <td>${escapeHtml(m.dataSource)}</td>
+          <td>${escapeHtml(m.actionTrigger)}</td>
+        </tr>`
+      )
+      .join('');
+
+    bodyHtml = `
+      <header class="doc-header">
+        <div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 4: PROPIEDAD · 08. TABLERO' : 'BLOCK 4: OWNERSHIP · 08. SCORECARD'}</div>
+          <h1>${escapeHtml(d.documentTitle)}</h1>
+        </div>
+        <div class="meta">
+          <div>${escapeHtml(meta.businessName)}</div>
+          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
+        </div>
+      </header>
+
+      <section class="section bundle">
+        <div class="kicker">${escapeHtml(modeLabel)}</div>
+        <p class="strong" style="margin:0;">${escapeHtml(d.weeklyCadenceSummary)}</p>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '01 · Métricas Semanales de Control Ejecutivo' : '01 · Weekly Executive Steering Metrics'}</div>
+        <table>
+          <thead>
+            <tr>
+              <th>${isEs ? 'Lente' : 'Lens'}</th>
+              <th>${isEs ? 'Métrica' : 'Metric'}</th>
+              <th>${isEs ? 'Meta' : 'Target'}</th>
+              <th>${isEs ? 'Fuente' : 'Data Source'}</th>
+              <th>${isEs ? 'Acción si Baja' : 'Red-Zone Action'}</th>
+            </tr>
+          </thead>
+          <tbody>${metricRows}</tbody>
+        </table>
+      </section>
+
+      <section class="section card">
+        <div class="kicker">${isMultiCrew ? (isEs ? '02 · Especificación QuickBooks Online y Entrega a Contador (CPA)' : '02 · QuickBooks Online & CPA Handoff Spec') : (isEs ? '02 · Rutina Ligera de Registro y Entrega a Contador' : '02 · Weekly Ledger & CPA Prep Spec')}</div>
+        <p style="margin:0;font-size:13px;">${escapeHtml(d.qboAndCpaHandoffSpec)}</p>
+      </section>
+      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
+    `;
+  } else {
+    suffix = 'horizon-graduation-roadmap';
+    const d = result.deliverable;
+    const roadmapRows = d.capacityAndHiringRoadmap
+      .map(
+        (m) => `
+        <tr>
+          <td><strong>${escapeHtml(m.triggerThreshold)}</strong></td>
+          <td>${escapeHtml(m.raiseRatesOrHireAction)}</td>
+          <td>${escapeHtml(m.targetRoleOrShift)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const alumniHtml = d.alumniVipPartnerAccess
+      .map((item) => `<li>+ ${escapeHtml(item)}</li>`)
+      .join('');
+
+    const peersHtml = d.referralReciprocityPrompt.idealPeers
+      .map((p) => `<li>— ${escapeHtml(p)}</li>`)
+      .join('');
+
+    bodyHtml = `
+      <header class="doc-header">
+        <div>
+          <div class="brand">SORTED VENTURES · ${isEs ? 'ANILLO EXTERIOR · HORIZONTE' : 'OUTER RING · HORIZON'}</div>
+          <h1>${escapeHtml(d.documentTitle)}</h1>
+        </div>
+        <div class="meta">
+          <div>${escapeHtml(meta.businessName)}</div>
+          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
+        </div>
+      </header>
+
+      <section class="section bundle">
+        <div class="kicker">${isEs ? '01 · Meta Norte a 12 Meses' : '01 · 12-Month North Star'}</div>
+        <p class="lead" style="margin:0;">${escapeHtml(d.twelveMonthNorthStar)}</p>
+      </section>
+
+      <section class="section">
+        <div class="kicker">${isEs ? '02 · Hoja de Ruta de Capacidad, Tarifas y Contratación' : '02 · 12-Month Capacity & Hiring Trigger Roadmap'}</div>
+        <table>
+          <thead>
+            <tr>
+              <th>${isEs ? 'Detonante de Ingreso / Capacidad' : 'Revenue / Utilization Trigger'}</th>
+              <th>${isEs ? 'Subir Tarifas vs. Contratar' : 'Raise Rates vs. Hire Move'}</th>
+              <th>${isEs ? 'Rol o Cambio Operativo' : 'Target Role or Shift'}</th>
+            </tr>
+          </thead>
+          <tbody>${roadmapRows}</tbody>
+        </table>
+      </section>
+
+      <section class="section grid-2">
+        <div class="card">
+          <div class="kicker">${isEs ? '03 · Acceso Permanente VIP Exalumnos Sorted' : '03 · Permanent Sorted Alumni VIP Partner Access'}</div>
+          <ul class="clean-list">${alumniHtml}</ul>
+        </div>
+        <div class="card redzone">
+          <div class="kicker">${isEs ? '04 · Ciclo de Reciprocidad (3 Referidos)' : '04 · 3-Referral Reciprocity Loop'}</div>
+          <div class="card-title">${escapeHtml(d.referralReciprocityPrompt.headline)}</div>
+          <div class="script-box" style="margin:8px 0 10px;">"${escapeHtml(d.referralReciprocityPrompt.introMessageTemplate)}"</div>
+          <ul class="clean-list">${peersHtml}</ul>
+        </div>
       </section>
       ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
@@ -809,6 +1400,23 @@ export function buildClientDeliveryEmail(
     body = isEs
       ? `Hola ${meta.fullName},\n\nAquí tienes tu Menú de Servicios Escalonado (02. Menú) para ${meta.businessName}.\n\nPAQUETES DE ALCANCE FIJO\n${tiersText}\n\nANCLA DECOY DE ALTO VALOR\n${d.bespokeDecoyAnchor.name} (${d.bespokeDecoyAnchor.startingAnchor}) — ${d.bespokeDecoyAnchor.positioningNote}\n\nOFERTA RECURRENTE\n${d.recurringOffer.name} (${d.recurringOffer.cadence}) — ${d.recurringOffer.valueHook}\n\n— Equipo Sorted Ventures`
       : `Hi ${meta.fullName},\n\nHere is your finished 02. Menu Productized Service Menu for ${meta.businessName}.\n\nFIXED-SCOPE PACKAGES\n${tiersText}\n\nHIGH-TICKET BESPOKE DECOY ANCHOR\n${d.bespokeDecoyAnchor.name} (${d.bespokeDecoyAnchor.startingAnchor}) — ${d.bespokeDecoyAnchor.positioningNote}\n\nRECURRING OFFER\n${d.recurringOffer.name} (${d.recurringOffer.cadence}) — ${d.recurringOffer.valueHook}\n\n— Sorted Ventures`;
+  } else if (result.kind === 'journey') {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Plano de Recorrido 03. Recorrido — ${meta.businessName} | Sorted Ventures`
+      : `Your 03. Journey Blueprint & What to Expect Map — ${meta.businessName} | Sorted Ventures`;
+
+    const stagesText = d.journeyStages
+      .map((s) => `- ${s.stageLabel}: ${s.clientTouchpoint}`)
+      .join('\n');
+
+    const stepsText = d.whatToExpectMap.clientSteps
+      .map((s, i) => `${i + 1}. ${s}`)
+      .join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Plano Operativo del Recorrido (03. Recorrido) y Mapa "Qué Esperar" para ${meta.businessName}.\n\nRECORRIDO EN 4 ETAPAS\n${stagesText}\n\nMAPA CLIENTE: ${d.whatToExpectMap.headline}\n${d.whatToExpectMap.introNote}\n${stepsText}\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 03. Journey Operational Blueprint & Client-Facing "What to Expect" Map for ${meta.businessName}.\n\n4-STAGE JOURNEY\n${stagesText}\n\nCLIENT MAP: ${d.whatToExpectMap.headline}\n${d.whatToExpectMap.introNote}\n${stepsText}\n\n— Sorted Ventures`;
   } else if (result.kind === 'systems') {
     const d = result.deliverable;
     subject = isEs
@@ -824,7 +1432,7 @@ export function buildClientDeliveryEmail(
     body = isEs
       ? `Hola ${meta.fullName},\n\nAquí tienes tu Lista Operativa Estándar y Guía de Campo Día Uno (04. Sistemas) para ${meta.businessName}.\n\nESTÁNDAR DE SERVICIO\n${d.serviceStandardSummary}\n\nLISTA EN 3 FASES\n${phasesText}\n\nCIERRE Y RESEÑA\n${d.closeoutAndReviewTrigger}\n\nREGLAS DÍA UNO\n${guideText}\n\n— Equipo Sorted Ventures`
       : `Hi ${meta.fullName},\n\nHere is your finished 04. Systems Operating Checklist & Day-One Hire Field Guide for ${meta.businessName}.\n\nSERVICE STANDARD\n${d.serviceStandardSummary}\n\n3-PHASE CHECKLIST\n${phasesText}\n\nCLOSEOUT & REVIEW TRIGGER\n${d.closeoutAndReviewTrigger}\n\nDAY-ONE HIRE RULES\n${guideText}\n\n— Sorted Ventures`;
-  } else {
+  } else if (result.kind === 'pricing') {
     const d = result.deliverable;
     subject = isEs
       ? `Tu Motor de Cotización 05. Precios — ${meta.businessName} | Sorted Ventures`
@@ -837,6 +1445,63 @@ export function buildClientDeliveryEmail(
     body = isEs
       ? `Hola ${meta.fullName},\n\nAquí tienes tu Motor de Precios y Cotización Rápida (05. Precios) para ${meta.businessName}.\n\nPISO MÍNIMO DE SALIDA\n${d.walkAwayMinimumFloor}\n\nANTICIPO Y COBRO\n${d.depositAndPaymentRule}\n\nMULTIPLICADORES DE COMPLEJIDAD\n${multText}\n\nGUION DE COTIZACIÓN RÁPIDA\n"${d.quickQuoteScript}"\n\n— Equipo Sorted Ventures`
       : `Hi ${meta.fullName},\n\nHere is your finished 05. Pricing Flat-Rate Quoting Engine for ${meta.businessName}.\n\nWALK-AWAY MINIMUM FLOOR\n${d.walkAwayMinimumFloor}\n\nDEPOSIT & PAYMENT RULE\n${d.depositAndPaymentRule}\n\nCOMPLEXITY MULTIPLIERS\n${multText}\n\nQUICK-QUOTE SCRIPT\n"${d.quickQuoteScript}"\n\n— Sorted Ventures`;
+  } else if (result.kind === 'connecting') {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Manual de Ventas 06. Conexión — ${meta.businessName} | Sorted Ventures`
+      : `Your 06. Connecting Sales & Objection Playbook — ${meta.businessName} | Sorted Ventures`;
+
+    const triageText = d.triageAutoResponders
+      .map((t) => `- ${t.channel}: "${t.script}"`)
+      .join('\n');
+
+    const objText = d.objectionCounterCards
+      .map((o) => `- ${o.objection}: "${o.firmCounterScript}"`)
+      .join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Manual de Ventas Externas y Objeciones (06. Conexión) para ${meta.businessName}.\n\nRESPUESTAS DE FILTRO EN 15 SEGUNDOS\n${triageText}\n\nTARJETAS ANTI-OBJECIONES (CERO DESCUENTOS)\n${objText}\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 06. Connecting External Sales & Objection Playbook for ${meta.businessName}.\n\n15-SECOND TRIAGE AUTO-RESPONDERS\n${triageText}\n\nZERO-DISCOUNT OBJECTION COUNTERS\n${objText}\n\n— Sorted Ventures`;
+  } else if (result.kind === 'protection') {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Auditoría 07. Protección y Plan VIP — ${meta.businessName} | Sorted Ventures`
+      : `Your 07. Protection Audit & VIP Partner Handoff Plan — ${meta.businessName} | Sorted Ventures`;
+
+    const checkText = d.entityAndBankingChecklist.map((c) => `[ ] ${c}`).join('\n');
+    const partnersText = d.vipPartnerHandoffPlan
+      .map((p) => `- ${p.partnerNode} (${p.priority}): ${p.triggerReason}`)
+      .join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Auditoría de Protección en Paralelo y Plan de Aliados Locales VIP (07. Protección) para ${meta.businessName}.\n\nENTIDAD Y SEPARACIÓN BANCARIA\n${checkText}\n\nPLAN DE ALIADOS LOCALES VIP\n${partnersText}\n\nREGLA DE MARKETING\n${d.marketingGateReminder}\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 07. Protection Audit & VIP Local Partner Handoff Plan for ${meta.businessName}.\n\nENTITY & BANKING CHECKLIST\n${checkText}\n\nVIP LOCAL PARTNER HANDOFF PLAN\n${partnersText}\n\nMARKETING ACTIVATION GATE\n${d.marketingGateReminder}\n\n— Sorted Ventures`;
+  } else if (result.kind === 'scorecard') {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Tablero Ejecutivo 08. Tablero — ${meta.businessName} | Sorted Ventures`
+      : `Your 08. Scorecard Executive Steering Sheet — ${meta.businessName} | Sorted Ventures`;
+
+    const metricsText = d.metrics
+      .map((m) => `- [${m.lens}] ${m.metricName}: ${m.targetBenchmark} (${m.dataSource})`)
+      .join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Tablero Ejecutivo (08. Tablero · ${d.scorecardMode}) para ${meta.businessName}.\n\nRUTINA SEMANAL\n${d.weeklyCadenceSummary}\n\nMÉTRICAS CLAVE\n${metricsText}\n\nESPECIFICACIÓN CONTABLE / CPA\n${d.qboAndCpaHandoffSpec}\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 08. Scorecard Executive Steering Sheet (${d.scorecardMode}) for ${meta.businessName}.\n\nWEEKLY CADENCE\n${d.weeklyCadenceSummary}\n\nCORE METRICS\n${metricsText}\n\nBOOKKEEPING / CPA HANDOFF SPEC\n${d.qboAndCpaHandoffSpec}\n\n— Sorted Ventures`;
+  } else {
+    const d = result.deliverable;
+    subject = isEs
+      ? `Tu Hoja de Ruta de Graduación Horizonte — ${meta.businessName} | Sorted Ventures`
+      : `Your Horizon 12-Month Graduation Roadmap — ${meta.businessName} | Sorted Ventures`;
+
+    const roadmapText = d.capacityAndHiringRoadmap
+      .map((r) => `- ${r.triggerThreshold}: ${r.raiseRatesOrHireAction} (${r.targetRoleOrShift})`)
+      .join('\n');
+
+    body = isEs
+      ? `Hola ${meta.fullName},\n\n¡Felicidades por completar la Espiral! Aquí tienes tu Hoja de Ruta Horizonte a 12 Meses para ${meta.businessName}.\n\nMETA NORTE A 12 MESES\n${d.twelveMonthNorthStar}\n\nDETONANTES DE TARIFAS Y CONTRATACIÓN\n${roadmapText}\n\nMENSAJE DE REFERIDOS (3 COLEGAS)\n"${d.referralReciprocityPrompt.introMessageTemplate}"\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nCongratulations on completing the Spiral! Here is your Horizon 12-Month Graduation Roadmap for ${meta.businessName}.\n\n12-MONTH NORTH STAR\n${d.twelveMonthNorthStar}\n\nCAPACITY & HIRING TRIGGERS\n${roadmapText}\n\n3-REFERRAL INTRO TEMPLATE\n"${d.referralReciprocityPrompt.introMessageTemplate}"\n\n— Sorted Ventures`;
   }
 
   const mailtoHref = `mailto:${encodeURIComponent(meta.email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

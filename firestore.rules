@@ -177,6 +177,32 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // Validation Blueprint: JourneyIntake (03. Journey)
+    function isValidJourneyIntake(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'email',
+          'q1BookingToStart', 'q2PrepConfusion', 'q3DeliveryTouchpoints', 'q4UpdateChasing', 'q5PostJobCloseout',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'email',
+          'q1BookingToStart', 'q2PrepConfusion', 'q3DeliveryTouchpoints', 'q4UpdateChasing', 'q5PostJobCloseout',
+          'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.businessName, 1, 140) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.q1BookingToStart, 5, 2000) &&
+        isBoundedString(data.q2PrepConfusion, 5, 2000) &&
+        isBoundedString(data.q3DeliveryTouchpoints, 5, 2000) &&
+        isBoundedString(data.q4UpdateChasing, 5, 2000) &&
+        isBoundedString(data.q5PostJobCloseout, 5, 2000) &&
+        (!('adminNotes' in data) || isBoundedString(data.adminNotes, 0, 2000)) &&
+        data.status in ['New', 'In Synthesis', 'Asset Delivered', 'Approved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Validation Blueprint: SystemsIntake (04. Systems)
     function isValidSystemsIntake(data) {
       return data.keys().hasAll([
@@ -229,6 +255,111 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // Validation Blueprint: ConnectingIntake (06. Connecting)
+    function isValidConnectingIntake(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'email',
+          'q1LeadChannels', 'q2FirstQuestions', 'q3TopObjections', 'q4WhereLeadsGhost', 'q5BookingGoal',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'email',
+          'q1LeadChannels', 'q2FirstQuestions', 'q3TopObjections', 'q4WhereLeadsGhost', 'q5BookingGoal',
+          'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.businessName, 1, 140) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.q1LeadChannels, 5, 2000) &&
+        isBoundedString(data.q2FirstQuestions, 5, 2000) &&
+        isBoundedString(data.q3TopObjections, 5, 2000) &&
+        isBoundedString(data.q4WhereLeadsGhost, 5, 2000) &&
+        isBoundedString(data.q5BookingGoal, 5, 2000) &&
+        (!('adminNotes' in data) || isBoundedString(data.adminNotes, 0, 2000)) &&
+        data.status in ['New', 'In Synthesis', 'Asset Delivered', 'Approved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ProtectionIntake (07. Protection)
+    function isValidProtectionIntake(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'email',
+          'q1EntityStructure', 'q2BankingSeparation', 'q3InsuranceCoverage', 'q4ContractsAndDeposits', 'q5NeededAdvisors',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'email',
+          'q1EntityStructure', 'q2BankingSeparation', 'q3InsuranceCoverage', 'q4ContractsAndDeposits', 'q5NeededAdvisors',
+          'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.businessName, 1, 140) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.q1EntityStructure, 5, 2000) &&
+        isBoundedString(data.q2BankingSeparation, 5, 2000) &&
+        isBoundedString(data.q3InsuranceCoverage, 5, 2000) &&
+        isBoundedString(data.q4ContractsAndDeposits, 5, 2000) &&
+        isBoundedString(data.q5NeededAdvisors, 5, 2000) &&
+        (!('adminNotes' in data) || isBoundedString(data.adminNotes, 0, 2000)) &&
+        data.status in ['New', 'In Synthesis', 'Asset Delivered', 'Approved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ScorecardIntake (08. Scorecard)
+    function isValidScorecardIntake(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'email', 'operatorMode',
+          'q1CurrentTracking', 'q2WeeklyTargets', 'q3JobMarginVisibility', 'q4FinancialBlindSpots', 'q5CadenceAndCpa',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'email', 'operatorMode',
+          'q1CurrentTracking', 'q2WeeklyTargets', 'q3JobMarginVisibility', 'q4FinancialBlindSpots', 'q5CadenceAndCpa',
+          'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.businessName, 1, 140) &&
+        isValidEmail(data.email) &&
+        data.operatorMode in ['Solo Operator', 'Multi-Crew Shop'] &&
+        isBoundedString(data.q1CurrentTracking, 5, 2000) &&
+        isBoundedString(data.q2WeeklyTargets, 5, 2000) &&
+        isBoundedString(data.q3JobMarginVisibility, 5, 2000) &&
+        isBoundedString(data.q4FinancialBlindSpots, 5, 2000) &&
+        isBoundedString(data.q5CadenceAndCpa, 5, 2000) &&
+        (!('adminNotes' in data) || isBoundedString(data.adminNotes, 0, 2000)) &&
+        data.status in ['New', 'In Synthesis', 'Asset Delivered', 'Approved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: HorizonIntake (Horizon)
+    function isValidHorizonIntake(data) {
+      return data.keys().hasAll([
+          'fullName', 'businessName', 'email',
+          'q1WorkloadCeiling', 'q2TwelveMonthGoal', 'q3NextHireRole', 'q4DelegationBlockers', 'q5PeerReferralNetwork',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'businessName', 'email',
+          'q1WorkloadCeiling', 'q2TwelveMonthGoal', 'q3NextHireRole', 'q4DelegationBlockers', 'q5PeerReferralNetwork',
+          'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.fullName, 2, 120) &&
+        isBoundedString(data.businessName, 1, 140) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.q1WorkloadCeiling, 5, 2000) &&
+        isBoundedString(data.q2TwelveMonthGoal, 5, 2000) &&
+        isBoundedString(data.q3NextHireRole, 5, 2000) &&
+        isBoundedString(data.q4DelegationBlockers, 5, 2000) &&
+        isBoundedString(data.q5PeerReferralNetwork, 5, 2000) &&
+        (!('adminNotes' in data) || isBoundedString(data.adminNotes, 0, 2000)) &&
+        data.status in ['New', 'In Synthesis', 'Asset Delivered', 'Approved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Validation Blueprint: PartnerApplication
     function isValidPartnerApplication(data) {
       return data.keys().hasAll([
@@ -259,7 +390,7 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // Validation Blueprint: Deliverable (Persisted Launchpad & Brick Outputs)
+    // Validation Blueprint: Deliverable (Persisted Launchpad & Spiral Brick Outputs)
     function isValidDeliverable(data) {
       return data.keys().hasAll([
           'submissionId', 'kind', 'lang', 'businessName', 'fullName',
@@ -270,7 +401,18 @@ service cloud.firestore {
           'email', 'deliverable', 'status', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.submissionId) &&
-        data.kind in ['launchpad', 'positioning', 'menu', 'systems', 'pricing'] &&
+        data.kind in [
+          'launchpad',
+          'positioning',
+          'menu',
+          'journey',
+          'systems',
+          'pricing',
+          'connecting',
+          'protection',
+          'scorecard',
+          'horizon'
+        ] &&
         data.lang in ['en', 'es'] &&
         isBoundedString(data.businessName, 1, 140) &&
         isBoundedString(data.fullName, 2, 120) &&
@@ -373,7 +515,30 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
     }
 
-    // Collection 4: 04. Systems Client Intakes (PII Isolated)
+    // Collection 4: 03. Journey Client Intakes (PII Isolated)
+    match /journeyIntakes/{intakeId} {
+      allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isValidId(intakeId) &&
+        isValidJourneyIntake(incoming()) &&
+        incoming().status == 'New' &&
+        !('adminNotes' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(intakeId) &&
+        isValidJourneyIntake(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+    }
+
+    // Collection 5: 04. Systems Client Intakes (PII Isolated)
     match /systemsIntakes/{intakeId} {
       allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
       allow list: if isVerifiedUser() && isAdmin();
@@ -396,7 +561,7 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
     }
 
-    // Collection 5: 05. Pricing Client Intakes (PII Isolated)
+    // Collection 6: 05. Pricing Client Intakes (PII Isolated)
     match /pricingIntakes/{intakeId} {
       allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
       allow list: if isVerifiedUser() && isAdmin();
@@ -419,7 +584,99 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
     }
 
-    // Collection 6: VIP Local Partner Applications (PII Isolated)
+    // Collection 7: 06. Connecting Client Intakes (PII Isolated)
+    match /connectingIntakes/{intakeId} {
+      allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isValidId(intakeId) &&
+        isValidConnectingIntake(incoming()) &&
+        incoming().status == 'New' &&
+        !('adminNotes' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(intakeId) &&
+        isValidConnectingIntake(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+    }
+
+    // Collection 8: 07. Protection Client Intakes (PII Isolated)
+    match /protectionIntakes/{intakeId} {
+      allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isValidId(intakeId) &&
+        isValidProtectionIntake(incoming()) &&
+        incoming().status == 'New' &&
+        !('adminNotes' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(intakeId) &&
+        isValidProtectionIntake(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+    }
+
+    // Collection 9: 08. Scorecard Client Intakes (PII Isolated)
+    match /scorecardIntakes/{intakeId} {
+      allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isValidId(intakeId) &&
+        isValidScorecardIntake(incoming()) &&
+        incoming().status == 'New' &&
+        !('adminNotes' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(intakeId) &&
+        isValidScorecardIntake(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+    }
+
+    // Collection 10: Horizon Client Intakes (PII Isolated)
+    match /horizonIntakes/{intakeId} {
+      allow get: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+      allow list: if isVerifiedUser() && isAdmin();
+
+      allow create: if isValidId(intakeId) &&
+        isValidHorizonIntake(incoming()) &&
+        incoming().status == 'New' &&
+        !('adminNotes' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(intakeId) &&
+        isValidHorizonIntake(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(intakeId) && isAdmin();
+    }
+
+    // Collection 11: VIP Local Partner Applications (PII Isolated)
     match /partnerApplications/{applicationId} {
       allow get: if isVerifiedUser() && isValidId(applicationId) && isAdmin();
       allow list: if isVerifiedUser() && isAdmin();
@@ -441,7 +698,7 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(applicationId) && isAdmin();
     }
 
-    // Collection 7: Persisted AI Deliverables (PII Isolated; Public Draft Create for Open Testing)
+    // Collection 12: Persisted AI Deliverables (PII Isolated; Public Draft Create for Open Testing)
     match /deliverables/{deliverableId} {
       allow get: if isVerifiedUser() && isValidId(deliverableId) && isAdmin();
       allow list: if isVerifiedUser() && isAdmin();
@@ -463,7 +720,7 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(deliverableId) && isAdmin();
     }
 
-    // Collection 8: Trusted Admin Allowlist
+    // Collection 13: Trusted Admin Allowlist
     match /admins/{adminId} {
       allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
       allow list: if isVerifiedUser() && isAdmin();

@@ -290,6 +290,205 @@ const PRICING_SCHEMA = {
   ],
 };
 
+const JOURNEY_SCHEMA = {
+  type: 'object',
+  properties: {
+    documentTitle: { type: 'string' },
+    journeyStages: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          stageLabel: { type: 'string' },
+          internalAction: { type: 'string' },
+          clientTouchpoint: { type: 'string' },
+        },
+        required: ['stageLabel', 'internalAction', 'clientTouchpoint'],
+      },
+    },
+    whatToExpectMap: {
+      type: 'object',
+      properties: {
+        headline: { type: 'string' },
+        introNote: { type: 'string' },
+        clientSteps: { type: 'array', items: { type: 'string' } },
+        prepReminders: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['headline', 'introNote', 'clientSteps', 'prepReminders'],
+    },
+    consultantQaFlags: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['documentTitle', 'journeyStages', 'whatToExpectMap', 'consultantQaFlags'],
+};
+
+const CONNECTING_SCHEMA = {
+  type: 'object',
+  properties: {
+    documentTitle: { type: 'string' },
+    triageAutoResponders: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          channel: { type: 'string' },
+          trigger: { type: 'string' },
+          script: { type: 'string' },
+        },
+        required: ['channel', 'trigger', 'script'],
+      },
+    },
+    salesPlaybookPhases: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          phaseLabel: { type: 'string' },
+          objective: { type: 'string' },
+          talkTrack: { type: 'string' },
+        },
+        required: ['phaseLabel', 'objective', 'talkTrack'],
+      },
+    },
+    objectionCounterCards: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          objection: { type: 'string' },
+          firmCounterScript: { type: 'string' },
+          pivotToDeposit: { type: 'string' },
+        },
+        required: ['objection', 'firmCounterScript', 'pivotToDeposit'],
+      },
+    },
+    consultantQaFlags: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'documentTitle',
+    'triageAutoResponders',
+    'salesPlaybookPhases',
+    'objectionCounterCards',
+    'consultantQaFlags',
+  ],
+};
+
+const PROTECTION_SCHEMA = {
+  type: 'object',
+  properties: {
+    documentTitle: { type: 'string' },
+    entityAndBankingChecklist: { type: 'array', items: { type: 'string' } },
+    insuranceAndContractAudit: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          riskArea: { type: 'string' },
+          currentGap: { type: 'string' },
+          immediateAction: { type: 'string' },
+        },
+        required: ['riskArea', 'currentGap', 'immediateAction'],
+      },
+    },
+    vipPartnerHandoffPlan: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          partnerNode: { type: 'string' },
+          priority: { type: 'string' },
+          triggerReason: { type: 'string' },
+        },
+        required: ['partnerNode', 'priority', 'triggerReason'],
+      },
+    },
+    marketingGateReminder: { type: 'string' },
+    consultantQaFlags: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'documentTitle',
+    'entityAndBankingChecklist',
+    'insuranceAndContractAudit',
+    'vipPartnerHandoffPlan',
+    'marketingGateReminder',
+    'consultantQaFlags',
+  ],
+};
+
+const SCORECARD_SCHEMA = {
+  type: 'object',
+  properties: {
+    documentTitle: { type: 'string' },
+    scorecardMode: {
+      type: 'string',
+      enum: ['Solo Operator', 'Multi-Crew Shop'],
+    },
+    weeklyCadenceSummary: { type: 'string' },
+    metrics: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          lens: { type: 'string' },
+          metricName: { type: 'string' },
+          targetBenchmark: { type: 'string' },
+          dataSource: { type: 'string' },
+          actionTrigger: { type: 'string' },
+        },
+        required: ['lens', 'metricName', 'targetBenchmark', 'dataSource', 'actionTrigger'],
+      },
+    },
+    qboAndCpaHandoffSpec: { type: 'string' },
+    consultantQaFlags: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'documentTitle',
+    'scorecardMode',
+    'weeklyCadenceSummary',
+    'metrics',
+    'qboAndCpaHandoffSpec',
+    'consultantQaFlags',
+  ],
+};
+
+const HORIZON_SCHEMA = {
+  type: 'object',
+  properties: {
+    documentTitle: { type: 'string' },
+    twelveMonthNorthStar: { type: 'string' },
+    capacityAndHiringRoadmap: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          triggerThreshold: { type: 'string' },
+          raiseRatesOrHireAction: { type: 'string' },
+          targetRoleOrShift: { type: 'string' },
+        },
+        required: ['triggerThreshold', 'raiseRatesOrHireAction', 'targetRoleOrShift'],
+      },
+    },
+    alumniVipPartnerAccess: { type: 'array', items: { type: 'string' } },
+    referralReciprocityPrompt: {
+      type: 'object',
+      properties: {
+        headline: { type: 'string' },
+        introMessageTemplate: { type: 'string' },
+        idealPeers: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['headline', 'introMessageTemplate', 'idealPeers'],
+    },
+    consultantQaFlags: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'documentTitle',
+    'twelveMonthNorthStar',
+    'capacityAndHiringRoadmap',
+    'alumniVipPartnerAccess',
+    'referralReciprocityPrompt',
+    'consultantQaFlags',
+  ],
+};
+
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
@@ -570,15 +769,269 @@ Rules:
   return { systemInstruction, userPrompt };
 }
 
-type SupportedDeliverableKind = 'launchpad' | 'positioning' | 'menu' | 'systems' | 'pricing';
+function buildJourneyPrompt(raw: Record<string, unknown>, lang: 'en' | 'es'): {
+  systemInstruction: string;
+  userPrompt: string;
+} {
+  const fullName = cleanStr(raw.fullName, 120);
+  const businessName = cleanStr(raw.businessName, 140);
+  const q1 = cleanStr(raw.q1BookingToStart, 2000);
+  const q2 = cleanStr(raw.q2PrepConfusion, 2000);
+  const q3 = cleanStr(raw.q3DeliveryTouchpoints, 2000);
+  const q4 = cleanStr(raw.q4UpdateChasing, 2000);
+  const q5 = cleanStr(raw.q5PostJobCloseout, 2000);
+
+  const langDirective =
+    lang === 'es'
+      ? 'Write EVERY field value in sharp, warm, plain-spoken Spanish (Español). Use "Bloque 2: Experiencia" if referencing the block. Zero corporate fluff or academic jargon.'
+      : 'Write EVERY field value in sharp, warm, plain-spoken English. Zero corporate fluff or academic jargon.';
+
+  const systemInstruction = `You are a senior operational architect at Sorted Ventures executing Block 2: Curate (Bloque 2: Experiencia) — 03. Journey.
+Translate the operator's raw intake into a crisp, 1-page Operational Journey Blueprint AND a client-facing "What to Expect" Map they can text or email right after booking so clients show up prepared and stop blowing up their phone for updates.
+
+Rules:
+- ${langDirective}
+- journeyStages: Exactly 4 stages in order:
+  1) "${lang === 'es' ? '1. Reserva y Depósito' : '1. Booking'}"
+  2) "${lang === 'es' ? '2. Preparación Previa' : '2. Prep'}"
+  3) "${lang === 'es' ? '3. Día de Entrega' : '3. Delivery'}"
+  4) "${lang === 'es' ? '4. Cierre y Seguimiento' : '4. Closeout'}"
+  Each stage must have a concrete internalAction (exact operator/crew step) and clientTouchpoint (exact proactive text/email/call the client receives so they never wonder what happens next).
+- whatToExpectMap: A ready-to-send client-facing block with a crisp headline, short friendly introNote addressed to the client, 4 simple clientSteps (from deposit paid to final walk-through), and 3–4 concrete prepReminders that eliminate the client's stated confusion or site-readiness issues.
+- consultantQaFlags: 2–3 internal QA checks for the Sorted Ventures operator to verify before final sign-off.`;
+
+  const userPrompt = [
+    `Client: ${fullName}`,
+    `Business: ${businessName}`,
+    '',
+    `Q1 Booking-to-Start Handoff: ${q1}`,
+    `Q2 Where Clients Get Confused or Show Up Unprepared: ${q2}`,
+    `Q3 Delivery-Day Touchpoints & Expectations: ${q3}`,
+    `Q4 Where Clients Blow Up Your Phone Asking for Updates: ${q4}`,
+    `Q5 What Happens Right After the Job Ends (Closeout): ${q5}`,
+  ].join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+function buildConnectingPrompt(raw: Record<string, unknown>, lang: 'en' | 'es'): {
+  systemInstruction: string;
+  userPrompt: string;
+} {
+  const fullName = cleanStr(raw.fullName, 120);
+  const businessName = cleanStr(raw.businessName, 140);
+  const q1 = cleanStr(raw.q1LeadChannels, 2000);
+  const q2 = cleanStr(raw.q2FirstQuestions, 2000);
+  const q3 = cleanStr(raw.q3TopObjections, 2000);
+  const q4 = cleanStr(raw.q4WhereLeadsGhost, 2000);
+  const q5 = cleanStr(raw.q5BookingGoal, 2000);
+
+  const langDirective =
+    lang === 'es'
+      ? 'Write EVERY field value in sharp, calm, plain-spoken Spanish (Español). Zero pushy sales clichés, zero academic jargon.'
+      : 'Write EVERY field value in sharp, calm, plain-spoken English. Zero pushy sales clichés, zero academic jargon.';
+
+  const systemInstruction = `You are a senior operational architect at Sorted Ventures executing Block 3: Cashflow — 06. Connecting (External Sales).
+Translate the operator's raw lead and objection answers into a crisp, 1-page External Sales & Objection Playbook built to qualify leads in 15 seconds, eliminate free custom quoting, and close deposits calmly without discounting.
+
+Rules:
+- ${langDirective}
+- triageAutoResponders: Exactly 3 word-for-word 15-second scripts covering (1) Phone / Missed Call Text-Back, (2) SMS / Text Inquiry, and (3) Instagram DM / Email Inquiry. Each must have channel, trigger, and a short copy-paste script that qualifies fit and directs prospects to standard menu tiers without custom-quoting.
+- salesPlaybookPhases: Exactly 4 consultative sales phases in order (1. Rapid Qualification, 2. Diagnostic Discovery, 3. Fixed-Menu Recommendation, 4. Calm Deposit Lock). Each must include phaseLabel, objective, and a plain-spoken talkTrack.
+- objectionCounterCards: Exactly 3 firm, zero-discount counter cards specifically handling:
+  1) "${lang === 'es' ? '“Está muy caro”' : '“It’s too expensive”'}"
+  2) "${lang === 'es' ? '“Déjame pensarlo”' : '“I need to think about it”'}"
+  3) "${lang === 'es' ? '“El otro proveedor cobra menos”' : '“The other guy is cheaper”'}"
+  Each must include objection, firmCounterScript (calm, anchored in signature standard and zero-discount boundary), and pivotToDeposit (next clean question or deadline).
+- consultantQaFlags: 2–3 internal QA checks for the Sorted Ventures operator to verify before final sign-off.`;
+
+  const userPrompt = [
+    `Client: ${fullName}`,
+    `Business: ${businessName}`,
+    '',
+    `Q1 Where Leads Come From: ${q1}`,
+    `Q2 What Prospects Ask First: ${q2}`,
+    `Q3 Top 3 Price or Timing Objections: ${q3}`,
+    `Q4 Where Good Leads Currently Ghost: ${q4}`,
+    `Q5 Ideal Deposit & Booking Close Flow: ${q5}`,
+  ].join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+function buildProtectionPrompt(raw: Record<string, unknown>, lang: 'en' | 'es'): {
+  systemInstruction: string;
+  userPrompt: string;
+} {
+  const fullName = cleanStr(raw.fullName, 120);
+  const businessName = cleanStr(raw.businessName, 140);
+  const q1 = cleanStr(raw.q1EntityStructure, 2000);
+  const q2 = cleanStr(raw.q2BankingSeparation, 2000);
+  const q3 = cleanStr(raw.q3InsuranceCoverage, 2000);
+  const q4 = cleanStr(raw.q4ContractsAndDeposits, 2000);
+  const q5 = cleanStr(raw.q5NeededAdvisors, 2000);
+
+  const langDirective =
+    lang === 'es'
+      ? 'Write EVERY field value in sharp, plain-spoken, executive-grade Spanish (Español). Note clearly that this is an operational readiness audit—not formal legal or tax advice—and pairs with vetted local specialists.'
+      : 'Write EVERY field value in sharp, plain-spoken, executive-grade English. Note clearly that this is an operational readiness audit—not formal legal or tax advice—and pairs with vetted local specialists.';
+
+  const systemInstruction = `You are a senior operational architect at Sorted Ventures executing Block 4: Ownership — 07. Protection (Parallel Protection).
+Translate the operator's entity, banking, insurance, and contract answers into a crisp, 1-page Protection Audit & VIP Local Partner Handoff Plan.
+
+Rules:
+- ${langDirective}
+- entityAndBankingChecklist: 5–6 concrete action items covering LLC/S-Corp entity hygiene, EIN, strictly separating personal vs. business checking, and setting up Profit First buckets (Income, Tax Reserve, Owner Pay, Operating Expense).
+- insuranceAndContractAudit: 3–4 concrete rows flagging immediate personal liability risks based on their stated coverage and contracts (riskArea, currentGap, immediateAction). Cover relevant policies (GL, Liquor, E&O, Commercial Auto, COI workflow) and written deposit/scope-fence contract clauses.
+- vipPartnerHandoffPlan: Exactly 5 rows covering ALL 5 vetted Sorted Ventures local nodes in clear priority order:
+  1) Business Attorney
+  2) Commercial Insurance Broker
+  3) CPA / Bookkeeper
+  4) Commercial Printer
+  5) Digital Marketer
+  (Translate node names naturally if Spanish.) Assign each a clear priority ("Immediate / Parallel", "Next 30 Days", or "Hold Until Margin Locked" — localized if Spanish) and a concrete triggerReason grounded in the client's answers. Digital Marketer MUST be held until internal bricks (01–05) and margin are locked.
+- marketingGateReminder: Sharp 1–2 sentence rule reminding the client why Paid Marketing / Digital Marketer activates ONLY after internal positioning, menu, systems, and 50%+ margin pricing are locked so ad spend never scales broken margins.
+- consultantQaFlags: 2–3 internal QA checks for the Sorted Ventures operator to verify before making warm partner introductions.`;
+
+  const userPrompt = [
+    `Client: ${fullName}`,
+    `Business: ${businessName}`,
+    '',
+    `Q1 Current Business Entity (Sole Prop vs. LLC / S-Corp): ${q1}`,
+    `Q2 Personal vs. Business Bank Account Separation: ${q2}`,
+    `Q3 Current Insurance Coverage (GL, Liquor, E&O, Commercial Auto): ${q3}`,
+    `Q4 Written Contract, Scope Boundary & Deposit Status: ${q4}`,
+    `Q5 Local Advisors Still Needed: ${q5}`,
+  ].join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+function buildScorecardPrompt(raw: Record<string, unknown>, lang: 'en' | 'es'): {
+  systemInstruction: string;
+  userPrompt: string;
+} {
+  const fullName = cleanStr(raw.fullName, 120);
+  const businessName = cleanStr(raw.businessName, 140);
+  const operatorMode: 'Solo Operator' | 'Multi-Crew Shop' =
+    raw.operatorMode === 'Multi-Crew Shop' ? 'Multi-Crew Shop' : 'Solo Operator';
+  const q1 = cleanStr(raw.q1CurrentTracking, 2000);
+  const q2 = cleanStr(raw.q2WeeklyTargets, 2000);
+  const q3 = cleanStr(raw.q3JobMarginVisibility, 2000);
+  const q4 = cleanStr(raw.q4FinancialBlindSpots, 2000);
+  const q5 = cleanStr(raw.q5CadenceAndCpa, 2000);
+
+  const langDirective =
+    lang === 'es'
+      ? 'Write EVERY field value (except scorecardMode which must stay exact enum value) in sharp, plain-spoken, executive-grade Spanish (Español). Zero corporate fluff or academic jargon.'
+      : 'Write EVERY field value in sharp, plain-spoken, executive-grade English. Zero corporate fluff or academic jargon.';
+
+  const modeDirective =
+    operatorMode === 'Solo Operator'
+      ? `ADAPTIVE MODE: Solo Operator.
+- Set scorecardMode to "Solo Operator".
+- Build a clean 15-Minute Weekly Solo Pulse Scorecard with 4–5 core metrics covering: Weekly Bookings / Deposits Secured, Job Gross Margin %, Cash Collected (vs. Outstanding), Owner Pay Transfer, and Tax Reserve Set-Aside.
+- Set each metric's "lens" to "${lang === 'es' ? 'Pulso Semanal Solo' : 'Weekly Solo Pulse'}".
+- qboAndCpaHandoffSpec: Concise 2–3 sentence lightweight weekly cash-check ritual (15 minutes every Friday) + exact monthly folder/export handoff rule for their bookkeeper/CPA so tax season is painless.`
+      : `ADAPTIVE MODE: Multi-Crew Shop.
+- Set scorecardMode to "Multi-Crew Shop".
+- Build a 3-Lens Adaptive Financial Scorecard with 6 metrics (2 per lens) strictly grouped under these 3 lenses:
+  1) "${lang === 'es' ? 'Lente 1: Caja' : 'Lens 1: Cash'}" (cash collected, AR aging / deposit ratio, tax & payroll reserve)
+  2) "${lang === 'es' ? 'Lente 2: Margen por Trabajo' : 'Lens 2: Job Margin'}" (actual vs. target 50%+ gross margin per job, rework/unbilled extras leak)
+  3) "${lang === 'es' ? 'Lente 3: Utilización de Cuadrilla' : 'Lens 3: Crew Utilization'}" (billable crew hours vs. paid hours, revenue per truck/crew day)
+- qboAndCpaHandoffSpec: Concrete QuickBooks Online / CPA Handoff Spec defining chart-of-accounts job-costing classes (Direct Materials, Sub/Crew Labor, Overhead), weekly bank-feed reconciliation rhythm, and exact month-end close package for their CPA.`;
+
+  const systemInstruction = `You are a senior operational architect at Sorted Ventures executing Block 4: Ownership — 08. Scorecard (Executive Steering).
+Translate the operator's raw financial tracking habits and targets into a crisp, 1-page executive scorecard they will actually review every single week.
+
+Rules:
+- ${langDirective}
+- ${modeDirective}
+- weeklyCadenceSummary: Clear 2-sentence weekly review habit (exact day, 15-minute routine, and rule for acting on red numbers).
+- Each metric must include lens, metricName, targetBenchmark (grounded in their answers or 50%+ gross margin discipline without fabricating past financials), dataSource (where the number comes from in under 2 minutes), and actionTrigger (exact move to make if the metric drops into the red).
+- consultantQaFlags: 2–3 internal QA checks for the Sorted Ventures operator to verify before final sign-off.`;
+
+  const userPrompt = [
+    `Client: ${fullName}`,
+    `Business: ${businessName}`,
+    `Operator Mode: ${operatorMode}`,
+    '',
+    `Q1 How You Currently Track Cash & Job Profit: ${q1}`,
+    `Q2 Weekly Revenue & Margin Targets: ${q2}`,
+    `Q3 Job-Level Profit & Crew/Time Visibility: ${q3}`,
+    `Q4 Biggest Financial Blind Spots: ${q4}`,
+    `Q5 Weekly Review Cadence & CPA / Bookkeeper Status: ${q5}`,
+  ].join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+function buildHorizonPrompt(raw: Record<string, unknown>, lang: 'en' | 'es'): {
+  systemInstruction: string;
+  userPrompt: string;
+} {
+  const fullName = cleanStr(raw.fullName, 120);
+  const businessName = cleanStr(raw.businessName, 140);
+  const q1 = cleanStr(raw.q1WorkloadCeiling, 2000);
+  const q2 = cleanStr(raw.q2TwelveMonthGoal, 2000);
+  const q3 = cleanStr(raw.q3NextHireRole, 2000);
+  const q4 = cleanStr(raw.q4DelegationBlockers, 2000);
+  const q5 = cleanStr(raw.q5PeerReferralNetwork, 2000);
+
+  const langDirective =
+    lang === 'es'
+      ? 'Write EVERY field value in sharp, plain-spoken, executive-grade Spanish (Español). Zero corporate fluff or academic jargon.'
+      : 'Write EVERY field value in sharp, plain-spoken, executive-grade English. Zero corporate fluff or academic jargon.';
+
+  const systemInstruction = `You are a senior operational architect at Sorted Ventures executing the Outer Ring — Horizon (12-Month Graduation Close).
+Translate the graduating operator's workload ceiling, 12-month goal, hiring needs, and peer network into a crisp, 1-page 12-Month Capacity & Graduation Roadmap.
+
+Rules:
+- ${langDirective}
+- twelveMonthNorthStar: Sharp 2-sentence 12-month revenue, margin, and lifestyle anchor summarizing what life and the business look like a year from today.
+- capacityAndHiringRoadmap: Exactly 3–4 concrete trigger milestones in chronological order showing exact utilization/revenue thresholds that tell the operator WHEN to raise rates vs. WHEN to hire (each with triggerThreshold, raiseRatesOrHireAction, and targetRoleOrShift grounded in their answers).
+- alumniVipPartnerAccess: 4–5 crisp bullet points summarizing their permanent Sorted Alumni VIP Partner Access (direct warm intros to our vetted Attorney, Commercial Insurance Broker, CPA/Bookkeeper, Commercial Printer, and Digital Marketer as they grow, plus annual Spiral tune-up check-ins).
+- referralReciprocityPrompt: A warm, zero-awkwardness 3-Referral Reciprocity Loop block with headline, a short copy-paste introMessageTemplate they can text to introduce 3 fellow independent service providers or trade shop owners to Sorted Ventures, and 3 idealPeers categories tailored to their local network.
+- consultantQaFlags: 2–3 internal QA checks for the Sorted Ventures operator to verify at graduation closeout.`;
+
+  const userPrompt = [
+    `Client: ${fullName}`,
+    `Business: ${businessName}`,
+    '',
+    `Q1 Current Weekly Workload & Burnout Ceiling: ${q1}`,
+    `Q2 12-Month Revenue & Lifestyle Goal: ${q2}`,
+    `Q3 Next Role to Hire or Delegate: ${q3}`,
+    `Q4 What Still Pulls You Back Into Daily Fires: ${q4}`,
+    `Q5 Fellow Operators or Local Partners Who Could Benefit: ${q5}`,
+  ].join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
+type SupportedDeliverableKind =
+  | 'launchpad'
+  | 'positioning'
+  | 'menu'
+  | 'journey'
+  | 'systems'
+  | 'pricing'
+  | 'connecting'
+  | 'protection'
+  | 'scorecard'
+  | 'horizon';
 
 function parseDeliverableKind(value: unknown): SupportedDeliverableKind | null {
   if (
     value === 'launchpad' ||
     value === 'positioning' ||
     value === 'menu' ||
+    value === 'journey' ||
     value === 'systems' ||
-    value === 'pricing'
+    value === 'pricing' ||
+    value === 'connecting' ||
+    value === 'protection' ||
+    value === 'scorecard' ||
+    value === 'horizon'
   ) {
     return value;
   }
@@ -646,6 +1099,10 @@ async function startServer() {
           promptPair = buildMenuPrompt(data, lang);
           schema = MENU_SCHEMA;
           break;
+        case 'journey':
+          promptPair = buildJourneyPrompt(data, lang);
+          schema = JOURNEY_SCHEMA;
+          break;
         case 'systems':
           promptPair = buildSystemsPrompt(data, lang);
           schema = SYSTEMS_SCHEMA;
@@ -653,6 +1110,22 @@ async function startServer() {
         case 'pricing':
           promptPair = buildPricingPrompt(data, lang);
           schema = PRICING_SCHEMA;
+          break;
+        case 'connecting':
+          promptPair = buildConnectingPrompt(data, lang);
+          schema = CONNECTING_SCHEMA;
+          break;
+        case 'protection':
+          promptPair = buildProtectionPrompt(data, lang);
+          schema = PROTECTION_SCHEMA;
+          break;
+        case 'scorecard':
+          promptPair = buildScorecardPrompt(data, lang);
+          schema = SCORECARD_SCHEMA;
+          break;
+        case 'horizon':
+          promptPair = buildHorizonPrompt(data, lang);
+          schema = HORIZON_SCHEMA;
           break;
       }
 

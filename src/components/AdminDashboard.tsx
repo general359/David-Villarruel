@@ -33,36 +33,54 @@ import {
 } from '../data/sortedContent';
 import {
   generateAutomatedDeliverable,
+  type ConnectingDeliverable,
   type GeneratedDeliverableResult,
+  type HorizonDeliverable,
+  type JourneyDeliverable,
   type LaunchpadDeliverable,
   type MenuDeliverable,
   type PositioningDeliverable,
   type PricingDeliverable,
+  type ProtectionDeliverable,
+  type ScorecardDeliverable,
   type SystemsDeliverable,
 } from '../lib/deliverables';
 import {
   ADMIN_ALLOWLIST_EMAILS,
   auth,
+  buildPreFilledConnectingUrl,
+  buildPreFilledHorizonUrl,
+  buildPreFilledJourneyUrl,
   buildPreFilledMenuUrl,
   buildPreFilledPositioningUrl,
   buildPreFilledPricingUrl,
+  buildPreFilledProtectionUrl,
+  buildPreFilledScorecardUrl,
   buildPreFilledSystemsUrl,
   computeSevenDayExpiry,
   db,
+  formatConnectingForAI,
+  formatHorizonForAI,
+  formatJourneyForAI,
   formatLaunchpadForAI,
   formatMenuForAI,
   formatPositioningForAI,
   formatPricingForAI,
+  formatProtectionForAI,
+  formatScorecardForAI,
   formatSystemsForAI,
   generateSafeId,
   googleProvider,
   handleFirestoreError,
   OperationType,
   type BrickIntakeStatus,
+  type ConnectingIntakeRecord,
   type DeliverableKind,
   type DeliverableRecord,
   type DeliverableStatus,
   type DiagnosticStatus,
+  type HorizonIntakeRecord,
+  type JourneyIntakeRecord,
   type LaunchpadSubmissionRecord,
   type MenuIntakeRecord,
   type PartnerApplicationRecord,
@@ -70,6 +88,8 @@ import {
   type PositioningIntakeRecord,
   type PositioningStatus,
   type PricingIntakeRecord,
+  type ProtectionIntakeRecord,
+  type ScorecardIntakeRecord,
   type SystemsIntakeRecord,
 } from '../lib/firebase';
 import type { Lang } from '../lib/i18n';
@@ -106,11 +126,35 @@ const BRICK_STATUSES: BrickIntakeStatus[] = [
 ];
 const PARTNER_STATUSES: PartnerStatus[] = ['New', 'Vetting', 'Approved', 'Declined'];
 
-type OperationalBrickKind = 'menu' | 'systems' | 'pricing';
+type OperationalBrickKind =
+  | 'menu'
+  | 'journey'
+  | 'systems'
+  | 'pricing'
+  | 'connecting'
+  | 'protection'
+  | 'scorecard'
+  | 'horizon';
+
+type OperationalBrickCollection =
+  | 'menuIntakes'
+  | 'journeyIntakes'
+  | 'systemsIntakes'
+  | 'pricingIntakes'
+  | 'connectingIntakes'
+  | 'protectionIntakes'
+  | 'scorecardIntakes'
+  | 'horizonIntakes';
+
 type SelectedOperationalBrick =
   | { kind: 'menu'; record: MenuIntakeRecord }
+  | { kind: 'journey'; record: JourneyIntakeRecord }
   | { kind: 'systems'; record: SystemsIntakeRecord }
-  | { kind: 'pricing'; record: PricingIntakeRecord };
+  | { kind: 'pricing'; record: PricingIntakeRecord }
+  | { kind: 'connecting'; record: ConnectingIntakeRecord }
+  | { kind: 'protection'; record: ProtectionIntakeRecord }
+  | { kind: 'scorecard'; record: ScorecardIntakeRecord }
+  | { kind: 'horizon'; record: HorizonIntakeRecord };
 
 function formatDate(ts: LaunchpadSubmissionRecord['createdAt']): string {
   if (!ts || typeof ts.toDate !== 'function') return 'Just now';
@@ -144,44 +188,78 @@ function deliverableRecordToResult(rec: DeliverableRecord): GeneratedDeliverable
       ? rec.createdAt.toDate().toISOString()
       : new Date().toISOString();
 
-  if (rec.kind === 'launchpad') {
-    return {
-      kind: 'launchpad',
-      lang: rec.lang,
-      generatedAt,
-      deliverable: rec.deliverable as unknown as LaunchpadDeliverable,
-    };
+  switch (rec.kind) {
+    case 'launchpad':
+      return {
+        kind: 'launchpad',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as LaunchpadDeliverable,
+      };
+    case 'positioning':
+      return {
+        kind: 'positioning',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as PositioningDeliverable,
+      };
+    case 'menu':
+      return {
+        kind: 'menu',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as MenuDeliverable,
+      };
+    case 'journey':
+      return {
+        kind: 'journey',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as JourneyDeliverable,
+      };
+    case 'systems':
+      return {
+        kind: 'systems',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as SystemsDeliverable,
+      };
+    case 'pricing':
+      return {
+        kind: 'pricing',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as PricingDeliverable,
+      };
+    case 'connecting':
+      return {
+        kind: 'connecting',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as ConnectingDeliverable,
+      };
+    case 'protection':
+      return {
+        kind: 'protection',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as ProtectionDeliverable,
+      };
+    case 'scorecard':
+      return {
+        kind: 'scorecard',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as ScorecardDeliverable,
+      };
+    case 'horizon':
+      return {
+        kind: 'horizon',
+        lang: rec.lang,
+        generatedAt,
+        deliverable: rec.deliverable as unknown as HorizonDeliverable,
+      };
   }
-  if (rec.kind === 'positioning') {
-    return {
-      kind: 'positioning',
-      lang: rec.lang,
-      generatedAt,
-      deliverable: rec.deliverable as unknown as PositioningDeliverable,
-    };
-  }
-  if (rec.kind === 'menu') {
-    return {
-      kind: 'menu',
-      lang: rec.lang,
-      generatedAt,
-      deliverable: rec.deliverable as unknown as MenuDeliverable,
-    };
-  }
-  if (rec.kind === 'systems') {
-    return {
-      kind: 'systems',
-      lang: rec.lang,
-      generatedAt,
-      deliverable: rec.deliverable as unknown as SystemsDeliverable,
-    };
-  }
-  return {
-    kind: 'pricing',
-    lang: rec.lang,
-    generatedAt,
-    deliverable: rec.deliverable as unknown as PricingDeliverable,
-  };
 }
 
 export function AdminDashboard({
@@ -193,14 +271,19 @@ export function AdminDashboard({
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    'launchpad' | 'positioning' | 'menu' | 'systems' | 'pricing' | 'partners'
+    'launchpad' | 'positioning' | OperationalBrickKind | 'partners'
   >('launchpad');
 
   const [submissions, setSubmissions] = useState<LaunchpadSubmissionRecord[]>([]);
   const [positioningIntakes, setPositioningIntakes] = useState<PositioningIntakeRecord[]>([]);
   const [menuIntakes, setMenuIntakes] = useState<MenuIntakeRecord[]>([]);
+  const [journeyIntakes, setJourneyIntakes] = useState<JourneyIntakeRecord[]>([]);
   const [systemsIntakes, setSystemsIntakes] = useState<SystemsIntakeRecord[]>([]);
   const [pricingIntakes, setPricingIntakes] = useState<PricingIntakeRecord[]>([]);
+  const [connectingIntakes, setConnectingIntakes] = useState<ConnectingIntakeRecord[]>([]);
+  const [protectionIntakes, setProtectionIntakes] = useState<ProtectionIntakeRecord[]>([]);
+  const [scorecardIntakes, setScorecardIntakes] = useState<ScorecardIntakeRecord[]>([]);
+  const [horizonIntakes, setHorizonIntakes] = useState<HorizonIntakeRecord[]>([]);
   const [partners, setPartners] = useState<PartnerApplicationRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
   const [updatingDeliverableId, setUpdatingDeliverableId] = useState<string | null>(null);
@@ -271,8 +354,13 @@ export function AdminDashboard({
       setSubmissions([]);
       setPositioningIntakes([]);
       setMenuIntakes([]);
+      setJourneyIntakes([]);
       setSystemsIntakes([]);
       setPricingIntakes([]);
+      setConnectingIntakes([]);
+      setProtectionIntakes([]);
+      setScorecardIntakes([]);
+      setHorizonIntakes([]);
       setPartners([]);
       setDeliverables([]);
       return;
@@ -294,6 +382,11 @@ export function AdminDashboard({
       orderBy('createdAt', 'desc'),
       limit(200)
     );
+    const journeyQuery = query(
+      collection(db, 'journeyIntakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
     const systemsQuery = query(
       collection(db, 'systemsIntakes'),
       orderBy('createdAt', 'desc'),
@@ -301,6 +394,26 @@ export function AdminDashboard({
     );
     const pricingQuery = query(
       collection(db, 'pricingIntakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const connectingQuery = query(
+      collection(db, 'connectingIntakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const protectionQuery = query(
+      collection(db, 'protectionIntakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const scorecardQuery = query(
+      collection(db, 'scorecardIntakes'),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const horizonQuery = query(
+      collection(db, 'horizonIntakes'),
       orderBy('createdAt', 'desc'),
       limit(200)
     );
@@ -409,6 +522,24 @@ export function AdminDashboard({
       }
     );
 
+    const unsubJourney = onSnapshot(
+      journeyQuery,
+      (snap) => {
+        const items: JourneyIntakeRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<JourneyIntakeRecord, 'id'>),
+        }));
+        setJourneyIntakes(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'journeyIntakes');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
     const unsubSystems = onSnapshot(
       systemsQuery,
       (snap) => {
@@ -445,12 +576,89 @@ export function AdminDashboard({
       }
     );
 
+    const unsubConnecting = onSnapshot(
+      connectingQuery,
+      (snap) => {
+        const items: ConnectingIntakeRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ConnectingIntakeRecord, 'id'>),
+        }));
+        setConnectingIntakes(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'connectingIntakes');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
+    const unsubProtection = onSnapshot(
+      protectionQuery,
+      (snap) => {
+        const items: ProtectionIntakeRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ProtectionIntakeRecord, 'id'>),
+        }));
+        setProtectionIntakes(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'protectionIntakes');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
+    const unsubScorecard = onSnapshot(
+      scorecardQuery,
+      (snap) => {
+        const items: ScorecardIntakeRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ScorecardIntakeRecord, 'id'>),
+        }));
+        setScorecardIntakes(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'scorecardIntakes');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
+    const unsubHorizon = onSnapshot(
+      horizonQuery,
+      (snap) => {
+        const items: HorizonIntakeRecord[] = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<HorizonIntakeRecord, 'id'>),
+        }));
+        setHorizonIntakes(items);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'horizonIntakes');
+        } catch {
+          // Logged
+        }
+      }
+    );
+
     return () => {
       unsubDiag();
       unsubPos();
       unsubMenu();
+      unsubJourney();
       unsubSystems();
       unsubPricing();
+      unsubConnecting();
+      unsubProtection();
+      unsubScorecard();
+      unsubHorizon();
       unsubPartners();
       unsubDeliverables();
     };
@@ -654,10 +862,26 @@ export function AdminDashboard({
     }
   };
 
-  const brickCollectionFor = (
-    kind: OperationalBrickKind
-  ): 'menuIntakes' | 'systemsIntakes' | 'pricingIntakes' =>
-    kind === 'menu' ? 'menuIntakes' : kind === 'systems' ? 'systemsIntakes' : 'pricingIntakes';
+  const brickCollectionFor = (kind: OperationalBrickKind): OperationalBrickCollection => {
+    switch (kind) {
+      case 'menu':
+        return 'menuIntakes';
+      case 'journey':
+        return 'journeyIntakes';
+      case 'systems':
+        return 'systemsIntakes';
+      case 'pricing':
+        return 'pricingIntakes';
+      case 'connecting':
+        return 'connectingIntakes';
+      case 'protection':
+        return 'protectionIntakes';
+      case 'scorecard':
+        return 'scorecardIntakes';
+      case 'horizon':
+        return 'horizonIntakes';
+    }
+  };
 
   const handleBrickStatusUpdate = async (
     kind: OperationalBrickKind,
@@ -707,9 +931,7 @@ export function AdminDashboard({
     collectionName:
       | 'diagnosticSubmissions'
       | 'step1Intakes'
-      | 'menuIntakes'
-      | 'systemsIntakes'
-      | 'pricingIntakes'
+      | OperationalBrickCollection
       | 'partnerApplications',
     id: string
   ) => {
@@ -723,9 +945,9 @@ export function AdminDashboard({
         setSelectedPositioning(null);
       }
       if (
-        (collectionName === 'menuIntakes' ||
-          collectionName === 'systemsIntakes' ||
-          collectionName === 'pricingIntakes') &&
+        collectionName !== 'diagnosticSubmissions' &&
+        collectionName !== 'step1Intakes' &&
+        collectionName !== 'partnerApplications' &&
         selectedBrick?.record.id === id
       ) {
         setSelectedBrick(null);
@@ -890,6 +1112,17 @@ export function AdminDashboard({
           q4ScopeCreepFences: item.record.q4ScopeCreepFences,
           q5DecoyAndRecurring: item.record.q5DecoyAndRecurring,
         });
+      } else if (item.kind === 'journey') {
+        res = await generateAutomatedDeliverable('journey', deliverableLang, {
+          fullName: item.record.fullName,
+          businessName: item.record.businessName,
+          email: item.record.email,
+          q1BookingToStart: item.record.q1BookingToStart,
+          q2PrepConfusion: item.record.q2PrepConfusion,
+          q3DeliveryTouchpoints: item.record.q3DeliveryTouchpoints,
+          q4UpdateChasing: item.record.q4UpdateChasing,
+          q5PostJobCloseout: item.record.q5PostJobCloseout,
+        });
       } else if (item.kind === 'systems') {
         res = await generateAutomatedDeliverable('systems', deliverableLang, {
           fullName: item.record.fullName,
@@ -901,7 +1134,7 @@ export function AdminDashboard({
           q4FinalQaWalkaway: item.record.q4FinalQaWalkaway,
           q5DayOneHireRules: item.record.q5DayOneHireRules,
         });
-      } else {
+      } else if (item.kind === 'pricing') {
         res = await generateAutomatedDeliverable('pricing', deliverableLang, {
           fullName: item.record.fullName,
           businessName: item.record.businessName,
@@ -911,6 +1144,51 @@ export function AdminDashboard({
           q3CurrentRatesAndFloor: item.record.q3CurrentRatesAndFloor,
           q4ComplexityTriggers: item.record.q4ComplexityTriggers,
           q5DepositAndTerms: item.record.q5DepositAndTerms,
+        });
+      } else if (item.kind === 'connecting') {
+        res = await generateAutomatedDeliverable('connecting', deliverableLang, {
+          fullName: item.record.fullName,
+          businessName: item.record.businessName,
+          email: item.record.email,
+          q1LeadChannels: item.record.q1LeadChannels,
+          q2FirstQuestions: item.record.q2FirstQuestions,
+          q3TopObjections: item.record.q3TopObjections,
+          q4WhereLeadsGhost: item.record.q4WhereLeadsGhost,
+          q5BookingGoal: item.record.q5BookingGoal,
+        });
+      } else if (item.kind === 'protection') {
+        res = await generateAutomatedDeliverable('protection', deliverableLang, {
+          fullName: item.record.fullName,
+          businessName: item.record.businessName,
+          email: item.record.email,
+          q1EntityStructure: item.record.q1EntityStructure,
+          q2BankingSeparation: item.record.q2BankingSeparation,
+          q3InsuranceCoverage: item.record.q3InsuranceCoverage,
+          q4ContractsAndDeposits: item.record.q4ContractsAndDeposits,
+          q5NeededAdvisors: item.record.q5NeededAdvisors,
+        });
+      } else if (item.kind === 'scorecard') {
+        res = await generateAutomatedDeliverable('scorecard', deliverableLang, {
+          fullName: item.record.fullName,
+          businessName: item.record.businessName,
+          email: item.record.email,
+          operatorMode: item.record.operatorMode,
+          q1CurrentTracking: item.record.q1CurrentTracking,
+          q2WeeklyTargets: item.record.q2WeeklyTargets,
+          q3JobMarginVisibility: item.record.q3JobMarginVisibility,
+          q4FinancialBlindSpots: item.record.q4FinancialBlindSpots,
+          q5CadenceAndCpa: item.record.q5CadenceAndCpa,
+        });
+      } else {
+        res = await generateAutomatedDeliverable('horizon', deliverableLang, {
+          fullName: item.record.fullName,
+          businessName: item.record.businessName,
+          email: item.record.email,
+          q1WorkloadCeiling: item.record.q1WorkloadCeiling,
+          q2TwelveMonthGoal: item.record.q2TwelveMonthGoal,
+          q3NextHireRole: item.record.q3NextHireRole,
+          q4DelegationBlockers: item.record.q4DelegationBlockers,
+          q5PeerReferralNetwork: item.record.q5PeerReferralNetwork,
         });
       }
 
@@ -1165,18 +1443,18 @@ export function AdminDashboard({
                 <button
                   type="button"
                   onClick={() => setActiveTab('launchpad')}
-                  className={`px-4 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
                     activeTab === 'launchpad'
                       ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
                       : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
                   }`}
                 >
-                  Launchpad Intakes ({submissions.length})
+                  Launchpad ({submissions.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('positioning')}
-                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
                     activeTab === 'positioning'
                       ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
                       : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
@@ -1187,7 +1465,7 @@ export function AdminDashboard({
                 <button
                   type="button"
                   onClick={() => setActiveTab('menu')}
-                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
                     activeTab === 'menu'
                       ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
                       : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
@@ -1197,8 +1475,19 @@ export function AdminDashboard({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setActiveTab('journey')}
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                    activeTab === 'journey'
+                      ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                      : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                  }`}
+                >
+                  03. Journey ({journeyIntakes.length})
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveTab('systems')}
-                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
                     activeTab === 'systems'
                       ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
                       : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
@@ -1209,7 +1498,7 @@ export function AdminDashboard({
                 <button
                   type="button"
                   onClick={() => setActiveTab('pricing')}
-                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
                     activeTab === 'pricing'
                       ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
                       : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
@@ -1219,8 +1508,52 @@ export function AdminDashboard({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setActiveTab('connecting')}
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                    activeTab === 'connecting'
+                      ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                      : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                  }`}
+                >
+                  06. Connecting ({connectingIntakes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('protection')}
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                    activeTab === 'protection'
+                      ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                      : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                  }`}
+                >
+                  07. Protection ({protectionIntakes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('scorecard')}
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                    activeTab === 'scorecard'
+                      ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                      : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                  }`}
+                >
+                  08. Scorecard ({scorecardIntakes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('horizon')}
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                    activeTab === 'horizon'
+                      ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                      : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
+                  }`}
+                >
+                  Horizon ({horizonIntakes.length})
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveTab('partners')}
-                  className={`px-3.5 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
+                  className={`px-3 py-2 text-xs font-mono border transition-colors whitespace-nowrap ${
                     activeTab === 'partners'
                       ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
                       : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
@@ -1545,28 +1878,80 @@ export function AdminDashboard({
               </div>
             )}
 
-            {/* TABS 3–5: 02. MENU, 04. SYSTEMS, 05. PRICING INTAKES */}
-            {(activeTab === 'menu' || activeTab === 'systems' || activeTab === 'pricing') &&
+            {/* TABS 3–10: OPERATIONAL BRICKS (02. MENU THROUGH HORIZON) */}
+            {(activeTab === 'menu' ||
+              activeTab === 'journey' ||
+              activeTab === 'systems' ||
+              activeTab === 'pricing' ||
+              activeTab === 'connecting' ||
+              activeTab === 'protection' ||
+              activeTab === 'scorecard' ||
+              activeTab === 'horizon') &&
               (() => {
-                const kind = activeTab;
+                const kind: OperationalBrickKind = activeTab;
                 const rows =
                   kind === 'menu'
                     ? menuIntakes
+                    : kind === 'journey'
+                    ? journeyIntakes
                     : kind === 'systems'
                     ? systemsIntakes
-                    : pricingIntakes;
-                const brickTitle =
-                  kind === 'menu'
-                    ? '02. Menu'
-                    : kind === 'systems'
-                    ? '04. Systems'
-                    : '05. Pricing';
-                const emptyHint =
-                  kind === 'menu'
-                    ? '/#menu?name=...'
-                    : kind === 'systems'
-                    ? '/#systems?name=...'
-                    : '/#pricing-engine?name=...';
+                    : kind === 'pricing'
+                    ? pricingIntakes
+                    : kind === 'connecting'
+                    ? connectingIntakes
+                    : kind === 'protection'
+                    ? protectionIntakes
+                    : kind === 'scorecard'
+                    ? scorecardIntakes
+                    : horizonIntakes;
+
+                const brickMeta: Record<
+                  OperationalBrickKind,
+                  { title: string; emptyHint: string; nextLabel?: string }
+                > = {
+                  menu: {
+                    title: '02. Menu',
+                    emptyHint: '/#menu?name=...',
+                    nextLabel: '03. Journey Link',
+                  },
+                  journey: {
+                    title: '03. Journey',
+                    emptyHint: '/#journey?name=...',
+                    nextLabel: '04. Systems Link',
+                  },
+                  systems: {
+                    title: '04. Systems',
+                    emptyHint: '/#systems?name=...',
+                    nextLabel: '05. Pricing Link',
+                  },
+                  pricing: {
+                    title: '05. Pricing',
+                    emptyHint: '/#pricing-engine?name=...',
+                    nextLabel: '06. Connecting Link',
+                  },
+                  connecting: {
+                    title: '06. Connecting',
+                    emptyHint: '/#connecting?name=...',
+                    nextLabel: '07. Protection Link',
+                  },
+                  protection: {
+                    title: '07. Protection',
+                    emptyHint: '/#protection?name=...',
+                    nextLabel: '08. Scorecard Link',
+                  },
+                  scorecard: {
+                    title: '08. Scorecard',
+                    emptyHint: '/#scorecard?name=...',
+                    nextLabel: 'Horizon Link',
+                  },
+                  horizon: {
+                    title: 'Horizon',
+                    emptyHint: '/#horizon?name=...',
+                  },
+                };
+
+                const { title: brickTitle, emptyHint, nextLabel: nextLinkLabel } = brickMeta[kind];
 
                 return (
                   <div className="bg-[#FAF8F4] border border-[#2B2F36] overflow-x-auto">
@@ -1597,18 +1982,37 @@ export function AdminDashboard({
                             const savedDeliv = findSavedDeliverable(intake.id, kind);
                             const nextLink =
                               kind === 'menu'
+                                ? buildPreFilledJourneyUrl(intake)
+                                : kind === 'journey'
                                 ? buildPreFilledSystemsUrl(intake)
                                 : kind === 'systems'
                                 ? buildPreFilledPricingUrl(intake)
+                                : kind === 'pricing'
+                                ? buildPreFilledConnectingUrl(intake)
+                                : kind === 'connecting'
+                                ? buildPreFilledProtectionUrl(intake)
+                                : kind === 'protection'
+                                ? buildPreFilledScorecardUrl(intake)
+                                : kind === 'scorecard'
+                                ? buildPreFilledHorizonUrl(intake)
                                 : null;
-                            const nextLinkLabel =
-                              kind === 'menu' ? '04. Systems Link' : '05. Pricing Link';
+
                             const promptText =
                               kind === 'menu'
                                 ? formatMenuForAI(intake as MenuIntakeRecord)
+                                : kind === 'journey'
+                                ? formatJourneyForAI(intake as JourneyIntakeRecord)
                                 : kind === 'systems'
                                 ? formatSystemsForAI(intake as SystemsIntakeRecord)
-                                : formatPricingForAI(intake as PricingIntakeRecord);
+                                : kind === 'pricing'
+                                ? formatPricingForAI(intake as PricingIntakeRecord)
+                                : kind === 'connecting'
+                                ? formatConnectingForAI(intake as ConnectingIntakeRecord)
+                                : kind === 'protection'
+                                ? formatProtectionForAI(intake as ProtectionIntakeRecord)
+                                : kind === 'scorecard'
+                                ? formatScorecardForAI(intake as ScorecardIntakeRecord)
+                                : formatHorizonForAI(intake as HorizonIntakeRecord);
 
                             return (
                               <tr key={intake.id} className="hover:bg-[#F4F1EA]/70 transition-colors">
@@ -1616,7 +2020,16 @@ export function AdminDashboard({
                                   {formatDate(intake.createdAt)}
                                 </td>
                                 <td className="py-3.5 px-4">
-                                  <p className="font-semibold text-[#2B2F36]">{intake.fullName}</p>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <p className="font-semibold text-[#2B2F36]">
+                                      {intake.fullName}
+                                    </p>
+                                    {kind === 'scorecard' && (
+                                      <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 border border-[#2B2F36] bg-[#E8E3D8] text-[#2B2F36]">
+                                        {(intake as ScorecardIntakeRecord).operatorMode}
+                                      </span>
+                                    )}
+                                  </div>
                                   <p className="text-xs text-[#5A606B]">
                                     {intake.businessName} · {intake.email}
                                   </p>
@@ -1669,7 +2082,7 @@ export function AdminDashboard({
                                   </select>
                                 </td>
                                 <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
-                                  {nextLink && (
+                                  {nextLink && nextLinkLabel && (
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1916,7 +2329,7 @@ export function AdminDashboard({
                   </button>
                 </div>
 
-                {/* Pre-Filled Client Brick Links (Profit & Quoting Engine) */}
+                {/* Pre-Filled Client Brick Links (Full Inside-Out Spiral) */}
                 <div className="w-full pt-3 border-t border-[#D4CFC4] flex flex-wrap items-center gap-1.5 no-print">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#5A606B] mr-1">
                     Send Brick Links:
@@ -1930,6 +2343,12 @@ export function AdminDashboard({
                         es: buildPreFilledMenuUrl(selectedLead, 'es'),
                       },
                       {
+                        key: 'journey',
+                        label: '03. Journey',
+                        en: buildPreFilledJourneyUrl(selectedLead, 'en'),
+                        es: buildPreFilledJourneyUrl(selectedLead, 'es'),
+                      },
+                      {
                         key: 'systems',
                         label: '04. Systems',
                         en: buildPreFilledSystemsUrl(selectedLead, 'en'),
@@ -1940,6 +2359,30 @@ export function AdminDashboard({
                         label: '05. Pricing',
                         en: buildPreFilledPricingUrl(selectedLead, 'en'),
                         es: buildPreFilledPricingUrl(selectedLead, 'es'),
+                      },
+                      {
+                        key: 'connecting',
+                        label: '06. Connecting',
+                        en: buildPreFilledConnectingUrl(selectedLead, 'en'),
+                        es: buildPreFilledConnectingUrl(selectedLead, 'es'),
+                      },
+                      {
+                        key: 'protection',
+                        label: '07. Protection',
+                        en: buildPreFilledProtectionUrl(selectedLead, 'en'),
+                        es: buildPreFilledProtectionUrl(selectedLead, 'es'),
+                      },
+                      {
+                        key: 'scorecard',
+                        label: '08. Scorecard',
+                        en: buildPreFilledScorecardUrl(selectedLead, 'en'),
+                        es: buildPreFilledScorecardUrl(selectedLead, 'es'),
+                      },
+                      {
+                        key: 'horizon',
+                        label: 'Horizon',
+                        en: buildPreFilledHorizonUrl(selectedLead, 'en'),
+                        es: buildPreFilledHorizonUrl(selectedLead, 'es'),
                       },
                     ] as const
                   ).map((item) => (
@@ -2542,76 +2985,264 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* 02. MENU / 04. SYSTEMS / 05. PRICING INSPECTOR DRAWER */}
+      {/* OPERATIONAL BRICKS INSPECTOR DRAWER (02. MENU THROUGH HORIZON) */}
       {selectedBrick &&
         (() => {
           const { kind, record } = selectedBrick;
           const headerKicker =
             kind === 'menu'
               ? 'Block 1: Identity · 02. Menu Intake'
+              : kind === 'journey'
+              ? 'Block 2: Curate · 03. Journey Intake'
               : kind === 'systems'
               ? 'Block 2: Curate · 04. Systems Intake'
-              : 'Block 3: Cashflow · 05. Pricing Intake';
+              : kind === 'pricing'
+              ? 'Block 3: Cashflow · 05. Pricing Intake'
+              : kind === 'connecting'
+              ? 'Block 3: Cashflow · 06. Connecting Intake'
+              : kind === 'protection'
+              ? 'Block 4: Ownership · 07. Protection Intake'
+              : kind === 'scorecard'
+              ? 'Block 4: Ownership · 08. Scorecard Intake'
+              : 'Outer Ring · Horizon Graduation Intake';
+
           const deliverableTitle =
             kind === 'menu'
               ? '1-Page 02. Menu Tiered Service Sheet'
+              : kind === 'journey'
+              ? '1-Page 03. Journey Blueprint & Client Map'
               : kind === 'systems'
               ? '1-Page 04. Systems Operating Checklist'
-              : '1-Page 05. Pricing Quoting Engine';
+              : kind === 'pricing'
+              ? '1-Page 05. Pricing Quoting Engine'
+              : kind === 'connecting'
+              ? '1-Page 06. Connecting Sales Playbook & Objection Cards'
+              : kind === 'protection'
+              ? '1-Page 07. Protection Risk Audit & Partner Handoff Plan'
+              : kind === 'scorecard'
+              ? `1-Page 08. Scorecard (${selectedBrick.record.operatorMode})`
+              : '1-Page Horizon 12-Month Capacity Roadmap & Alumni Close';
+
           const copyPromptText =
             kind === 'menu'
-              ? formatMenuForAI(record)
+              ? formatMenuForAI(selectedBrick.record)
+              : kind === 'journey'
+              ? formatJourneyForAI(selectedBrick.record)
               : kind === 'systems'
-              ? formatSystemsForAI(record)
-              : formatPricingForAI(record);
+              ? formatSystemsForAI(selectedBrick.record)
+              : kind === 'pricing'
+              ? formatPricingForAI(selectedBrick.record)
+              : kind === 'connecting'
+              ? formatConnectingForAI(selectedBrick.record)
+              : kind === 'protection'
+              ? formatProtectionForAI(selectedBrick.record)
+              : kind === 'scorecard'
+              ? formatScorecardForAI(selectedBrick.record)
+              : formatHorizonForAI(selectedBrick.record);
+
           const selfUrlEn =
             kind === 'menu'
               ? buildPreFilledMenuUrl(record, 'en')
+              : kind === 'journey'
+              ? buildPreFilledJourneyUrl(record, 'en')
               : kind === 'systems'
               ? buildPreFilledSystemsUrl(record, 'en')
-              : buildPreFilledPricingUrl(record, 'en');
+              : kind === 'pricing'
+              ? buildPreFilledPricingUrl(record, 'en')
+              : kind === 'connecting'
+              ? buildPreFilledConnectingUrl(record, 'en')
+              : kind === 'protection'
+              ? buildPreFilledProtectionUrl(record, 'en')
+              : kind === 'scorecard'
+              ? buildPreFilledScorecardUrl(record, 'en')
+              : buildPreFilledHorizonUrl(record, 'en');
+
           const selfUrlEs =
             kind === 'menu'
               ? buildPreFilledMenuUrl(record, 'es')
+              : kind === 'journey'
+              ? buildPreFilledJourneyUrl(record, 'es')
               : kind === 'systems'
               ? buildPreFilledSystemsUrl(record, 'es')
-              : buildPreFilledPricingUrl(record, 'es');
+              : kind === 'pricing'
+              ? buildPreFilledPricingUrl(record, 'es')
+              : kind === 'connecting'
+              ? buildPreFilledConnectingUrl(record, 'es')
+              : kind === 'protection'
+              ? buildPreFilledProtectionUrl(record, 'es')
+              : kind === 'scorecard'
+              ? buildPreFilledScorecardUrl(record, 'es')
+              : buildPreFilledHorizonUrl(record, 'es');
 
           const qaRows: { label: string; value: string }[] =
-            kind === 'menu'
+            selectedBrick.kind === 'menu'
               ? [
-                  { label: 'Q1 · Top Repeatable Services', value: record.q1KeepServices },
-                  { label: 'Q2 · 80/20 Commodity Kill List', value: record.q2KillList },
-                  { label: 'Q3 · Good / Better / Best Tier Ideas', value: record.q3TierIdeas },
-                  { label: 'Q4 · Scope-Creep Fences', value: record.q4ScopeCreepFences },
+                  { label: 'Q1 · Top Repeatable Services', value: selectedBrick.record.q1KeepServices },
+                  { label: 'Q2 · 80/20 Commodity Kill List', value: selectedBrick.record.q2KillList },
+                  {
+                    label: 'Q3 · Good / Better / Best Tier Ideas',
+                    value: selectedBrick.record.q3TierIdeas,
+                  },
+                  {
+                    label: 'Q4 · Scope-Creep Fences',
+                    value: selectedBrick.record.q4ScopeCreepFences,
+                  },
                   {
                     label: 'Q5 · High-Ticket Decoy & Recurring Offer',
-                    value: record.q5DecoyAndRecurring,
+                    value: selectedBrick.record.q5DecoyAndRecurring,
                   },
                 ]
-              : kind === 'systems'
+              : selectedBrick.kind === 'journey'
               ? [
-                  { label: 'Q1 · Core Service to Systematize', value: record.q1TargetService },
-                  { label: 'Q2 · Phase 1 Loadout & Prep', value: record.q2LoadoutPrep },
-                  { label: 'Q3 · Phase 2 Arrival & Battle Rhythm', value: record.q3DeliveryRhythm },
+                  {
+                    label: 'Q1 · Deposit Paid to Job Kickoff',
+                    value: selectedBrick.record.q1BookingToStart,
+                  },
+                  {
+                    label: 'Q2 · Where Clients Show Up Unprepared',
+                    value: selectedBrick.record.q2PrepConfusion,
+                  },
+                  {
+                    label: 'Q3 · On-Site Delivery Touchpoints',
+                    value: selectedBrick.record.q3DeliveryTouchpoints,
+                  },
+                  {
+                    label: 'Q4 · Where Clients Blow Up Your Phone for Updates',
+                    value: selectedBrick.record.q4UpdateChasing,
+                  },
+                  {
+                    label: 'Q5 · Post-Job Closeout & Follow-Up',
+                    value: selectedBrick.record.q5PostJobCloseout,
+                  },
+                ]
+              : selectedBrick.kind === 'systems'
+              ? [
+                  {
+                    label: 'Q1 · Core Service to Systematize',
+                    value: selectedBrick.record.q1TargetService,
+                  },
+                  { label: 'Q2 · Phase 1 Loadout & Prep', value: selectedBrick.record.q2LoadoutPrep },
+                  {
+                    label: 'Q3 · Phase 2 Arrival & Battle Rhythm',
+                    value: selectedBrick.record.q3DeliveryRhythm,
+                  },
                   {
                     label: 'Q4 · Phase 3 Final QA, Photo Proof & Closeout',
-                    value: record.q4FinalQaWalkaway,
+                    value: selectedBrick.record.q4FinalQaWalkaway,
                   },
-                  { label: 'Q5 · Non-Negotiable Day-One Hire Rules', value: record.q5DayOneHireRules },
+                  {
+                    label: 'Q5 · Non-Negotiable Day-One Hire Rules',
+                    value: selectedBrick.record.q5DayOneHireRules,
+                  },
                 ]
-              : [
-                  { label: 'Q1 · Direct Costs Per Job', value: record.q1DirectCosts },
-                  { label: 'Q2 · Time & Overhead Hours', value: record.q2TimeAndOverhead },
+              : selectedBrick.kind === 'pricing'
+              ? [
+                  { label: 'Q1 · Direct Costs Per Job', value: selectedBrick.record.q1DirectCosts },
+                  {
+                    label: 'Q2 · Time & Overhead Hours',
+                    value: selectedBrick.record.q2TimeAndOverhead,
+                  },
                   {
                     label: 'Q3 · Current Rates, 50%+ Margin & Floor',
-                    value: record.q3CurrentRatesAndFloor,
+                    value: selectedBrick.record.q3CurrentRatesAndFloor,
                   },
                   {
                     label: 'Q4 · Complexity Triggers (+50% / +75% / +100%)',
-                    value: record.q4ComplexityTriggers,
+                    value: selectedBrick.record.q4ComplexityTriggers,
                   },
-                  { label: 'Q5 · Deposit % & Final Balance Rules', value: record.q5DepositAndTerms },
+                  {
+                    label: 'Q5 · Deposit % & Final Balance Rules',
+                    value: selectedBrick.record.q5DepositAndTerms,
+                  },
+                ]
+              : selectedBrick.kind === 'connecting'
+              ? [
+                  { label: 'Q1 · Inbound Lead Channels', value: selectedBrick.record.q1LeadChannels },
+                  {
+                    label: 'Q2 · First Questions Prospects Ask',
+                    value: selectedBrick.record.q2FirstQuestions,
+                  },
+                  {
+                    label: 'Q3 · Top 3 Price & Timing Objections',
+                    value: selectedBrick.record.q3TopObjections,
+                  },
+                  {
+                    label: 'Q4 · Where Good Leads Currently Ghost',
+                    value: selectedBrick.record.q4WhereLeadsGhost,
+                  },
+                  {
+                    label: 'Q5 · Target Paid Deposit & Booking Path',
+                    value: selectedBrick.record.q5BookingGoal,
+                  },
+                ]
+              : selectedBrick.kind === 'protection'
+              ? [
+                  {
+                    label: 'Q1 · Current Business Entity Structure',
+                    value: selectedBrick.record.q1EntityStructure,
+                  },
+                  {
+                    label: 'Q2 · Business vs. Personal Banking Separation',
+                    value: selectedBrick.record.q2BankingSeparation,
+                  },
+                  {
+                    label: 'Q3 · Current Insurance Policies & Limits',
+                    value: selectedBrick.record.q3InsuranceCoverage,
+                  },
+                  {
+                    label: 'Q4 · Written Contract & Deposit Protections',
+                    value: selectedBrick.record.q4ContractsAndDeposits,
+                  },
+                  {
+                    label: 'Q5 · Local Advisors Needed Now',
+                    value: selectedBrick.record.q5NeededAdvisors,
+                  },
+                ]
+              : selectedBrick.kind === 'scorecard'
+              ? [
+                  { label: 'Operator Mode', value: selectedBrick.record.operatorMode },
+                  {
+                    label: 'Q1 · How Cash & Profit Are Tracked Today',
+                    value: selectedBrick.record.q1CurrentTracking,
+                  },
+                  {
+                    label: 'Q2 · Weekly Revenue, Margin & Owner Pay Targets',
+                    value: selectedBrick.record.q2WeeklyTargets,
+                  },
+                  {
+                    label: 'Q3 · Job Profit & Crew Utilization Visibility',
+                    value: selectedBrick.record.q3JobMarginVisibility,
+                  },
+                  {
+                    label: 'Q4 · Biggest Financial Blind Spots',
+                    value: selectedBrick.record.q4FinancialBlindSpots,
+                  },
+                  {
+                    label: 'Q5 · Weekly Review Cadence & CPA / QBO Setup',
+                    value: selectedBrick.record.q5CadenceAndCpa,
+                  },
+                ]
+              : [
+                  {
+                    label: 'Q1 · Current Weekly Workload & Burnout Ceiling',
+                    value: selectedBrick.record.q1WorkloadCeiling,
+                  },
+                  {
+                    label: 'Q2 · 12-Month Revenue & Lifestyle Goal',
+                    value: selectedBrick.record.q2TwelveMonthGoal,
+                  },
+                  {
+                    label: 'Q3 · Next Role to Hire',
+                    value: selectedBrick.record.q3NextHireRole,
+                  },
+                  {
+                    label: 'Q4 · Delegation & Bottleneck Blockers',
+                    value: selectedBrick.record.q4DelegationBlockers,
+                  },
+                  {
+                    label: 'Q5 · Local Peers & Partners Who Need Sorted',
+                    value: selectedBrick.record.q5PeerReferralNetwork,
+                  },
                 ];
 
           const savedRecord = findSavedDeliverable(record.id, kind);
@@ -2628,7 +3259,16 @@ export function AdminDashboard({
               <div className="print-brief-surface bg-[#F4F1EA] border-l border-[#2B2F36] w-full max-w-3xl h-full flex flex-col overflow-hidden">
                 <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#D4CFC4] flex items-center justify-between gap-4">
                   <div>
-                    <p className="font-mono text-[11px] uppercase text-[#C85A28]">{headerKicker}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-[11px] uppercase text-[#C85A28]">
+                        {headerKicker}
+                      </p>
+                      {selectedBrick.kind === 'scorecard' && (
+                        <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-[#2B2F36] bg-[#E8E3D8] text-[#2B2F36]">
+                          {selectedBrick.record.operatorMode}
+                        </span>
+                      )}
+                    </div>
                     <h2 className="font-display text-lg font-bold text-[#2B2F36]">
                       {record.businessName} ({record.fullName})
                     </h2>
