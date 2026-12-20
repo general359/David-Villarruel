@@ -118,9 +118,9 @@ const MENU_CONFIG: BrickIntakeConfig = {
     titleEn: 'Continue to 03. Journey',
     titleEs: 'Continuar a 03. Recorrido',
     descEn:
-      'Your name, business, and email carry over automatically. Map your 4-stage client journey and "What to Expect" sheet so clients show up prepared and stop chasing updates.',
+      'Your name, business and email carry over. Map four stages of the job and give customers a guide to preparation and updates.',
     descEs:
-      'Tu nombre, negocio y correo se transfieren automáticamente. Diseña tu recorrido en 4 etapas y el mapa "Qué Esperar" para que el cliente llegue preparado.',
+      'Tu nombre, negocio y correo se transfieren automáticamente. Define cuatro etapas y prepara una guía para explicar al cliente qué preparar y cuándo recibirá noticias.',
     ctaEn: 'Continue to 03. Journey',
     ctaEs: 'Ir a 03. Recorrido',
   },

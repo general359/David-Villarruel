@@ -1,13 +1,42 @@
 import type { DeliverableKind, IdealBuyerProfile, ScorecardOperatorMode } from './firebase';
 import type { Lang } from './i18n';
 
+export interface LaunchpadEvidence {
+  question: 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'Q5' | 'Q6' | 'Q7' | 'Q8';
+  excerpt: string;
+  confirm: string;
+}
+
+// Reports saved before evidence was introduced have no citations.
+export function evidenceLines(source: LaunchpadEvidence | undefined, es: boolean) {
+  if (!source) return [];
+  return [
+    `${es ? 'Tu respuesta · P' : 'Your answer · Q'}${source.question.slice(1)} “${source.excerpt}”`,
+    `${es ? 'Por confirmar en la llamada' : 'To check on the call'} · ${source.confirm}`,
+  ];
+}
+
+export function launchpadLabels(es: boolean) {
+  return {
+    impact: es ? 'Posible efecto' : 'Possible impact',
+    priorities: es ? 'Prioridades por revisar' : 'Priorities to review',
+    buyers: es ? 'Posibles grupos de clientes' : 'Possible customer groups',
+    option: es ? 'Opción para evaluar' : 'Option to consider',
+    noPriorities: es ? 'Falta información para elegir una prioridad. La revisaremos en la llamada.' : 'We need more information to choose a priority. We’ll check this on the call.',
+    noBuyers: es ? 'En la llamada revisaremos quién te compra y por qué.' : 'We’ll check who buys from you and why on the call.',
+    noOption: es ? 'Por definir en la llamada' : 'Pending review on the call',
+  };
+}
+
 export interface LaunchpadBuyerSegment {
+  evidence?: LaunchpadEvidence;
   segment: string;
   buyingTrigger: string;
   marginPotential: string;
 }
 
 export interface LaunchpadRedZone {
+  evidence?: LaunchpadEvidence;
   blockName: string;
   brickName: string;
   leakDiagnosis: string;
@@ -15,6 +44,7 @@ export interface LaunchpadRedZone {
 }
 
 export interface LaunchpadPrescribedBundle {
+  evidence?: LaunchpadEvidence;
   bundleName: string;
   price: string;
   rationale: string;
@@ -26,6 +56,7 @@ export interface LaunchpadPrescribedBundle {
 export interface LaunchpadDeliverable {
   documentTitle: string;
   executiveSnapshot: string;
+  snapshotEvidence?: LaunchpadEvidence;
   discoveredBuyerSegments: LaunchpadBuyerSegment[];
   redZoneBottlenecks: LaunchpadRedZone[];
   prescribedBundle: LaunchpadPrescribedBundle;
@@ -578,6 +609,9 @@ export function buildStandaloneDeliverableHtml(
   if (result.kind === 'launchpad') {
     suffix = 'launchpad-roadmap';
     const d = result.deliverable;
+    const labels = launchpadLabels(isEs);
+    const evidenceHtml = (source?: LaunchpadEvidence) => evidenceLines(source, isEs)
+      .map(line => `<p class="evidence">${escapeHtml(line)}</p>`).join('');
     const segmentsHtml = d.discoveredBuyerSegments
       .map(
         (s) => `
@@ -585,6 +619,7 @@ export function buildStandaloneDeliverableHtml(
           <div class="card-title">${escapeHtml(s.segment)}</div>
           <p><strong>${isEs ? 'Detonante:' : 'Trigger:'}</strong> ${escapeHtml(s.buyingTrigger)}</p>
           <p><strong>${isEs ? 'Potencial de Margen:' : 'Margin Potential:'}</strong> ${escapeHtml(s.marginPotential)}</p>
+          ${evidenceHtml(s.evidence)}
         </div>`
       )
       .join('');
@@ -595,7 +630,8 @@ export function buildStandaloneDeliverableHtml(
         <div class="card redzone">
           <div class="kicker">${escapeHtml(r.blockName)} · ${escapeHtml(r.brickName)}</div>
           <p class="strong">${escapeHtml(r.leakDiagnosis)}</p>
-          <p class="muted">${escapeHtml(r.whyInternalFirst)}</p>
+          <p class="muted"><strong>${labels.impact}</strong> · ${escapeHtml(r.whyInternalFirst)}</p>
+          ${evidenceHtml(r.evidence)}
         </div>`
       )
       .join('');
@@ -621,27 +657,29 @@ export function buildStandaloneDeliverableHtml(
       <section class="section">
         <div class="kicker">${isEs ? '01 · Panorama Ejecutivo' : '01 · Executive Snapshot'}</div>
         <p class="lead">${escapeHtml(d.executiveSnapshot)}</p>
+        ${evidenceHtml(d.snapshotEvidence)}
       </section>
 
       <section class="section">
-        <div class="kicker">${isEs ? '02 · Fugas en Zona Roja' : '02 · Red-Zone Bottlenecks'}</div>
-        <div class="grid-2">${leaksHtml}</div>
+        <div class="kicker">02 · ${labels.priorities}</div>
+        <div class="grid-2">${leaksHtml || labels.noPriorities}</div>
       </section>
 
       <section class="section">
-        <div class="kicker">${isEs ? '03 · Segmentos de Clientes Detectados' : '03 · Discovered Buyer Segments'}</div>
-        <div class="grid-2">${segmentsHtml}</div>
+        <div class="kicker">03 · ${labels.buyers}</div>
+        <div class="grid-2">${segmentsHtml || labels.noBuyers}</div>
       </section>
 
       <section class="section bundle">
-        <div class="kicker">${isEs ? '04 · Receta de Paquete Tarifa Fija' : '04 · Prescribed Flat-Fee Bundle'}</div>
+        <div class="kicker">04 · ${labels.option}</div>
         <div class="bundle-head">
-          <h2>${escapeHtml(d.prescribedBundle.bundleName)}</h2>
+          <h2>${escapeHtml(d.prescribedBundle.bundleName || labels.noOption)}</h2>
           <div class="price">${escapeHtml(d.prescribedBundle.price)}</div>
         </div>
         <p>${escapeHtml(d.prescribedBundle.rationale)}</p>
-        <p class="mono-line">${isEs ? 'Incluye:' : 'Includes:'} ${escapeHtml(d.prescribedBundle.includedBricks.join(' · '))}</p>
-        <p class="muted"><strong>${isEs ? '07. Protección en Paralelo:' : '07. Parallel Protection:'}</strong> ${escapeHtml(d.prescribedBundle.parallelProtectionNote)}</p>
+        ${evidenceHtml(d.prescribedBundle.evidence)}
+        ${d.prescribedBundle.includedBricks.length ? `<p class="mono-line">${isEs ? 'Incluye:' : 'Includes:'} ${escapeHtml(d.prescribedBundle.includedBricks.join(' · '))}</p>` : ''}
+        ${d.prescribedBundle.parallelProtectionNote ? `<p class="muted"><strong>${isEs ? '07. Protección en Paralelo:' : '07. Parallel Protection:'}</strong> ${escapeHtml(d.prescribedBundle.parallelProtectionNote)}</p>` : ''}
       </section>
 
       <section class="section grid-2">
@@ -1042,7 +1080,7 @@ export function buildStandaloneDeliverableHtml(
       </header>
 
       <section class="section">
-        <div class="kicker">${isEs ? '01 · Respuestas Automáticas de Filtro en 15 Segundos' : '01 · 15-Second Triage Auto-Responders'}</div>
+        <div class="kicker">${isEs ? '01 · Plantillas de primer contacto' : '01 · First-response templates'}</div>
         <div class="grid-3">${triageHtml}</div>
       </section>
 
@@ -1112,12 +1150,12 @@ export function buildStandaloneDeliverableHtml(
       </section>
 
       <section class="section">
-        <div class="kicker">${isEs ? '02 · Auditoría de Brechas de Seguros y Contratos' : '02 · Insurance & Contract Gap Audit'}</div>
+        <div class="kicker">${isEs ? '02 · Preguntas sobre seguros y contratos' : '02 · Insurance and contract questions'}</div>
         <table>
           <thead>
             <tr>
               <th>${isEs ? 'Área de Riesgo' : 'Risk Area'}</th>
-              <th>${isEs ? 'Brecha Actual' : 'Current Gap'}</th>
+              <th>${isEs ? 'Punto por revisar' : 'Point to check'}</th>
               <th>${isEs ? 'Acción Inmediata' : 'Immediate Action'}</th>
             </tr>
           </thead>
@@ -1126,11 +1164,11 @@ export function buildStandaloneDeliverableHtml(
       </section>
 
       <section class="section">
-        <div class="kicker">${isEs ? '03 · Plan de Enlace con Red Local VIP (5 Nodos Verificados)' : '03 · Recommended VIP Local Partner Handoff Plan (5 Vetted Nodes)'}</div>
+        <div class="kicker">${isEs ? '03 · Especialistas que puedes consultar' : '03 · Specialists to consider'}</div>
         <table>
           <thead>
             <tr>
-              <th>${isEs ? 'Especialista Local' : 'Vetted Local Node'}</th>
+              <th>${isEs ? 'Especialista Local' : 'Specialist'}</th>
               <th>${isEs ? 'Prioridad' : 'Priority'}</th>
               <th>${isEs ? 'Motivo de Activación' : 'Trigger Reason'}</th>
             </tr>
@@ -1262,7 +1300,7 @@ export function buildStandaloneDeliverableHtml(
 
       <section class="section grid-2">
         <div class="card">
-          <div class="kicker">${isEs ? '03 · Acceso Permanente VIP Exalumnos Sorted' : '03 · Permanent Sorted Alumni VIP Partner Access'}</div>
+          <div class="kicker">${isEs ? '03 · Preguntas para especialistas' : '03 · Questions for specialists'}</div>
           <ul class="clean-list">${alumniHtml}</ul>
         </div>
         <div class="card redzone">
@@ -1299,6 +1337,7 @@ export function buildStandaloneDeliverableHtml(
     .card.redzone { border-color: #C85A28; }
     .card-title { font-weight: 700; margin-bottom: 6px; }
     .strong { font-weight: 600; margin: 0 0 6px; }
+    .evidence { margin: 6px 0 0; padding-left: 9px; border-left: 2px solid #ad491e; font-size: 13px; overflow-wrap: anywhere; }
     .muted { color: #5A606B; font-size: 13px; margin: 0; }
     .bundle { border: 1px solid #2B2F36; padding: 18px; background: #F4F1EA; }
     .bundle-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
@@ -1317,11 +1356,19 @@ export function buildStandaloneDeliverableHtml(
     .script-box { margin-top: 12px; padding: 14px; background: #FAF8F4; border: 1px solid #2B2F36; font-size: 13px; }
     .sheet { overflow-wrap: anywhere; }
     @media print { body { background: #fff; padding: 0; } .sheet { border: none; padding: 0; } }
-    @media (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .doc-header { flex-direction: column; align-items: flex-start; } .meta { text-align: left; } }
+    @media screen and (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .doc-header { flex-direction: column; align-items: flex-start; } .meta { text-align: left; } }
+    .launchpad .grid-2 > :only-child { grid-column: 1 / -1; }
+    @media print {
+      .launchpad, .launchpad p, .launchpad ul { line-height: 1.28; font-size: 10pt; }
+      .launchpad .section, .launchpad .doc-header { margin-bottom: 10px; break-inside: avoid; }
+      .launchpad .card, .launchpad .bundle { padding: 8px; }
+      .launchpad .kicker, .launchpad p, .launchpad li { margin: 3px 0; }
+      .launchpad .grid-2 { gap: 8px; }
+    }
   </style>
 </head>
 <body>
-  <article class="sheet">
+  <article class="sheet${result.kind === 'launchpad' ? ' launchpad' : ''}">
     ${preview ? '<p class="kicker">' + (isEs ? 'Borrador para revisión' : 'Draft for review') + '</p>' : ''}
     ${bodyHtml}
   </article>
@@ -1348,15 +1395,33 @@ export function buildClientDeliveryEmail(
       ? `Tu Hoja de Ruta Launchpad — ${meta.businessName} | Sorted Ventures`
       : `Your Launchpad Spiral Roadmap — ${meta.businessName} | Sorted Ventures`;
 
-    const leaksText = d.redZoneBottlenecks
-      .map((r, i) => `${i + 1}. ${r.blockName} (${r.brickName}): ${r.leakDiagnosis}`)
-      .join('\n');
+    const labels = launchpadLabels(isEs);
+    const option = d.prescribedBundle;
+    const priorities = d.redZoneBottlenecks.map((r, i) => [
+      `${i + 1}. ${r.blockName} (${r.brickName}) — ${r.leakDiagnosis}`,
+      `${labels.impact} · ${r.whyInternalFirst}`, ...evidenceLines(r.evidence, isEs),
+    ].join('\n'));
+    const buyers = d.discoveredBuyerSegments.map(group => [
+      `${group.segment} — ${group.buyingTrigger}`, group.marginPotential,
+      ...evidenceLines(group.evidence, isEs),
+    ].join('\n'));
 
-    const actionsText = d.immediateActions.map((a, i) => `${i + 1}. ${a}`).join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Hoja de Ruta Diagnóstica Launchpad para ${meta.businessName}.\n\nPANORAMA EJECUTIVO\n${d.executiveSnapshot}\n\nFUGAS EN ZONA ROJA\n${leaksText}\n\nPAQUETE RECOMENDADO\n${d.prescribedBundle.bundleName} (${d.prescribedBundle.price}) — ${d.prescribedBundle.rationale}\n\nACCIONES INMEDIATAS (PRÓXIMOS 7 DÍAS)\n${actionsText}\n\nRecuerda: tu tarifa Launchpad de $195 se acredita al 100% hacia cualquier paquete dentro de 7 días.\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished Launchpad Spiral Diagnostic Roadmap for ${meta.businessName}.\n\nEXECUTIVE SNAPSHOT\n${d.executiveSnapshot}\n\nRED-ZONE BOTTLENECKS\n${leaksText}\n\nPRESCRIBED FLAT-FEE BUNDLE\n${d.prescribedBundle.bundleName} (${d.prescribedBundle.price}) — ${d.prescribedBundle.rationale}\n\nIMMEDIATE 7-DAY ACTIONS\n${actionsText}\n\nReminder: your $195 Launchpad fee is 100% credited toward any bundle within 7 days.\n\n— Sorted Ventures`;
+    body = [
+      isEs ? `Hola ${meta.fullName},` : `Hi ${meta.fullName},`,
+      isEs ? `Aquí tienes tu plan Launchpad para ${meta.businessName}.` : `Here’s your Launchpad plan for ${meta.businessName}.`,
+      [d.executiveSnapshot, ...evidenceLines(d.snapshotEvidence, isEs)].join('\n'),
+      [labels.priorities, priorities.join('\n\n') || labels.noPriorities].join('\n'),
+      [labels.buyers, buyers.join('\n\n') || labels.noBuyers].join('\n'),
+      [labels.option, option.bundleName ? `${option.bundleName} (${option.price})` : labels.noOption,
+        option.rationale, ...evidenceLines(option.evidence, isEs)].join('\n'),
+      d.immediateActions.length ? [
+        isEs ? 'Acciones para los próximos 7 días' : 'Actions for the next 7 days',
+        ...d.immediateActions.map((a, i) => `${i + 1}. ${a}`),
+      ].join('\n') : '',
+      isEs ? 'Descontamos los $195 de Launchpad si compras un paquete dentro de los 7 días naturales de recibir tu plan revisado. Se excluye la pieza individual de $250.'
+        : 'Your $195 Launchpad fee applies to a bundle purchased within 7 calendar days of receiving your reviewed plan. The $250 standalone service is excluded.',
+      '— Sorted Ventures',
+    ].filter(Boolean).join('\n\n');
   } else if (result.kind === 'positioning') {
     const d = result.deliverable;
     subject = isEs
@@ -1443,13 +1508,13 @@ export function buildClientDeliveryEmail(
       .join('\n');
 
     body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Manual de Ventas Externas y Objeciones (06. Conexión) para ${meta.businessName}.\n\nRESPUESTAS DE FILTRO EN 15 SEGUNDOS\n${triageText}\n\nTARJETAS ANTI-OBJECIONES (CERO DESCUENTOS)\n${objText}\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 06. Connecting External Sales & Objection Playbook for ${meta.businessName}.\n\n15-SECOND TRIAGE AUTO-RESPONDERS\n${triageText}\n\nZERO-DISCOUNT OBJECTION COUNTERS\n${objText}\n\n— Sorted Ventures`;
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu Manual de Ventas Externas y Objeciones (06. Conexión) para ${meta.businessName}.\n\nPLANTILLAS DE PRIMER CONTACTO\n${triageText}\n\nTARJETAS ANTI-OBJECIONES (CERO DESCUENTOS)\n${objText}\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 06. Connecting External Sales & Objection Playbook for ${meta.businessName}.\n\nFIRST-RESPONSE TEMPLATES\n${triageText}\n\nZERO-DISCOUNT OBJECTION COUNTERS\n${objText}\n\n— Sorted Ventures`;
   } else if (result.kind === 'protection') {
     const d = result.deliverable;
     subject = isEs
-      ? `Tu Auditoría 07. Protección y Plan VIP — ${meta.businessName} | Sorted Ventures`
-      : `Your 07. Protection Audit & VIP Partner Handoff Plan — ${meta.businessName} | Sorted Ventures`;
+      ? `Tu lista de 07. Protección — ${meta.businessName} | Sorted Ventures`
+      : `Your 07. Protection checklist — ${meta.businessName} | Sorted Ventures`;
 
     const checkText = d.entityAndBankingChecklist.map((c) => `[ ] ${c}`).join('\n');
     const partnersText = d.vipPartnerHandoffPlan
@@ -1457,8 +1522,8 @@ export function buildClientDeliveryEmail(
       .join('\n');
 
     body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Auditoría de Protección en Paralelo y Plan de Aliados Locales VIP (07. Protección) para ${meta.businessName}.\n\nENTIDAD Y SEPARACIÓN BANCARIA\n${checkText}\n\nPLAN DE ALIADOS LOCALES VIP\n${partnersText}\n\nREGLA DE MARKETING\n${d.marketingGateReminder}\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 07. Protection Audit & VIP Local Partner Handoff Plan for ${meta.businessName}.\n\nENTITY & BANKING CHECKLIST\n${checkText}\n\nVIP LOCAL PARTNER HANDOFF PLAN\n${partnersText}\n\nMARKETING ACTIVATION GATE\n${d.marketingGateReminder}\n\n— Sorted Ventures`;
+      ? `Hola ${meta.fullName},\n\nAquí tienes tu lista de revisión (07. Protección) para ${meta.businessName}.\n\nENTIDAD Y SEPARACIÓN BANCARIA\n${checkText}\n\nESPECIALISTAS QUE PUEDES CONSULTAR\n${partnersText}\n\nREGLA DE MARKETING\n${d.marketingGateReminder}\n\n— Equipo Sorted Ventures`
+      : `Hi ${meta.fullName},\n\nHere is your finished 07. Protection checklist for ${meta.businessName}.\n\nENTITY & BANKING CHECKLIST\n${checkText}\n\nSPECIALISTS TO CONSIDER\n${partnersText}\n\nMARKETING ACTIVATION GATE\n${d.marketingGateReminder}\n\n— Sorted Ventures`;
   } else if (result.kind === 'scorecard') {
     const d = result.deliverable;
     subject = isEs

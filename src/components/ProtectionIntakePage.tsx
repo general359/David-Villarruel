@@ -19,21 +19,21 @@ const PROTECTION_CONFIG: BrickIntakeConfig = {
   titleEn: '07. Protection',
   titleEs: '07. Protección',
   introEn:
-    'Give us an honest snapshot of your entity, bank accounts, insurance, and written agreements. We will build your Entity & Profit First Banking Checklist, an Insurance & Contract Gap Audit, and a VIP Local Partner Handoff Plan across our 5 vetted local nodes.',
+    'Describe how you handle accounts, insurance and contracts. We’ll prepare a checklist and questions to review with an attorney, accountant or broker. Leave out account and policy numbers.',
   introEs:
-    'Comparte el estado real de tu entidad legal, cuentas bancarias, seguros y contratos. Generaremos tu Lista de Entidad y Separación Profit First, Auditoría de Brechas de Riesgo y tu Plan de Enlace con nuestros 5 aliados locales VIP.',
-  submitLabelEn: 'Lock In 07. Protection & Build Audit',
-  submitLabelEs: 'Guardar 07. Protección y Generar Auditoría',
-  generatingLabelEn: 'Generating Protection Audit & VIP Local Partner Handoff Plan...',
-  generatingLabelEs: 'Generando Auditoría de Protección y Plan de Aliados Locales VIP...',
+    'Describe cómo manejas tus cuentas, seguros y contratos. Prepararemos una lista y preguntas para revisar con tu abogado, contador o agente de seguros. Omite números de cuenta y de póliza.',
+  submitLabelEn: 'Save answers and build my checklist',
+  submitLabelEs: 'Guardar respuestas y preparar mi lista',
+  generatingLabelEn: 'Preparing your checklist and questions for specialists…',
+  generatingLabelEs: 'Preparando tu lista y las preguntas para especialistas…',
   lockedBannerEn: '07. Protection Intake Locked In',
   lockedBannerEs: '07. Protección Guardado',
-  successHeadlineEn: "You're all set—your automated 07. Protection audit & partner plan is ready below.",
-  successHeadlineEs: 'Listo—tu auditoría automatizada de 07. Protección y plan de aliados VIP está lista abajo.',
+  successHeadlineEn: 'Your draft checklist is ready to review.',
+  successHeadlineEs: 'Ya puedes revisar el borrador de tu lista.',
   successSubEn:
-    'Review your entity/banking checklist, personal liability gap flags, and prioritized VIP local partner introductions—remembering that Digital Marketing activates only after internal margin is locked.',
+    'Check each item against your records and decide which specialist to contact first.',
   successSubEs:
-    'Revisa tu lista de entidad y banca separada, alertas de riesgo patrimonial e introducciones priorizadas con especialistas locales VIP—recordando que el marketing solo se activa tras asegurar tu margen.',
+    'Compara cada punto con tus documentos y decide con qué especialista hablar primero.',
   questions: [
     {
       field: 'q1EntityStructure',

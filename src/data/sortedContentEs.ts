@@ -48,16 +48,16 @@ export const LAUNCHPAD_INDUSTRY_PRESETS_ES: {
   },
 ];
 
-export const CLIENT_STRESS_QUOTES_ES = [
-  '“Trabajo 60 horas a la semana y reviso mi cuenta el viernes esperando haber ganado dinero.”',
-  '“Estoy agotado de cotizar cada trabajo desde cero y lidiar con cambios que nadie paga.”',
-  '“Termino haciendo cotizaciones y papeles a las 11:00 PM porque todo vive en mi cabeza.”',
+export const OWNER_QUESTIONS_ES = [
+  { question: 'Tienes la agenda llena. ¿Qué trabajos vale la pena repetir?', change: 'Compara cobros y costos por trabajo en un tablero semanal.' },
+  { question: '¿Rehaces la misma cotización cada noche?', change: 'Usa un menú de servicios para mostrar qué incluye cada precio.' },
+  { question: '¿El equipo hace trabajo extra antes de que el cliente apruebe el precio?', change: 'Una lista indica quién pide autorización y quién actualiza la factura.' },
 ];
 
 export const OPERATOR_TRACKS_ES: OperatorTrack[] = [
   {
     id: 'independent',
-    index: 'Ruta 01 · ~75% de Clientes',
+    index: 'Ruta 01',
     title: 'Proveedores Independientes y Profesionales Solos',
     audience: 'Operadores Solos y Equipos de 1–2 Ayudantes',
     examples:
@@ -69,18 +69,18 @@ export const OPERATOR_TRACKS_ES: OperatorTrack[] = [
       'Dinero personal y del negocio mezclados—adivinando cuánto realmente ganas',
       'Decir que sí a clientes de bajo margen y alto estrés solo para mantener agenda llena',
     ],
-    outcomeTitle: 'Activos Operativos Terminados',
+    outcomeTitle: 'Herramientas opcionales',
     outcomes: [
-      'Menú estandarizado Bueno / Mejor / Superior con límites de alcance claros (02. Menú)',
-      'Hoja de Cotización Rápida en 60 segundos y guiones de filtro en 15 segundos (05. Precios, 06. Conexión)',
-      'Separación legal/bancaria y auditoría de seguro GL/Licor/E&O con aliados locales (07. Protección)',
-      'Reglas claras de cliente ideal para cobrar tarifa completa sin descuentos (01. Posicionamiento)',
+      'Un menú de tres niveles con lo que incluye cada precio y lo que se cobra aparte (02. Menú)',
+      'Una hoja de cotización y guiones para responder a nuevos clientes (05. Precios, 06. Conexión)',
+      'Preguntas sobre cuentas bancarias, seguros y contratos para tus asesores (07. Protección)',
+      'Un perfil de cliente y preguntas para decidir qué trabajos cotizar (01. Posicionamiento)',
     ],
     recommendedPath: 'Motor de Margen y Cotización ($795) o Negocio Llave en Mano ($1,495)',
   },
   {
     id: 'tradeshops',
-    index: 'Ruta 02 · ~25% de Clientes',
+    index: 'Ruta 02',
     title: 'Talleres y Negocios de Oficios ($500k–$2M)',
     audience: '2–3 Cuadrillas y Líderes de Campo',
     examples:
@@ -92,12 +92,12 @@ export const OPERATOR_TRACKS_ES: OperatorTrack[] = [
       'Conocimiento atrapado en la cabeza del dueño—haciendo papeles a las 11:00 PM',
       'Decisiones según el saldo del banco sin visibilidad semanal de rentabilidad real',
     ],
-    outcomeTitle: 'Activos Operativos Terminados',
+    outcomeTitle: 'Herramientas opcionales',
     outcomes: [
-      'Motor de precios en QBO (6 Base + A la Carta) con recargos de complejidad 50% / 75% / 100% (05. Precios)',
-      'Checklists laminados de 3 fases: Carga, Ritmo de Ejecución y Cierre de Calidad (04. Sistemas)',
-      'Guía de Campo Día Uno para que las cuadrillas entreguen tu estándar sin supervisión constante (04. Sistemas)',
-      'Tablero Financiero Adaptativo de 3 Lentes conectado a QBO y a tu contador/CPA (08. Tablero)',
+      'Una matriz con ajustes propuestos por urgencia, preparación y acceso (05. Precios)',
+      'Listas para preparar el equipo, realizar el trabajo y revisar el resultado (04. Sistemas)',
+      'Una guía que explica qué puede hacer un nuevo empleado y cuándo pedir ayuda (04. Sistemas)',
+      'Un tablero semanal con las cifras que puedes revisar con tu contador y dónde encontrarlas (08. Tablero)',
     ],
     recommendedPath: 'Sprint de Escalamiento Comercial B2B ($2,495) o GM Fraccional en Sitio ($5,500+)',
   },
@@ -112,24 +112,22 @@ export const DISQUALIFIER_LIST_ES = [
 
 export const SPIRAL_CENTER_ES = {
   id: 'launchpad',
-  zoneLabel: 'Centro · Inicio Obligatorio',
+  zoneLabel: 'Primer paso',
   name: 'Launchpad',
-  price: '$195 Tarifa Fija · 1–2 Días Hábiles',
-  summary:
-    'Punto de partida obligatorio antes de construir un solo activo. Extraemos tu operación real en español claro, detectamos tus 1–2 fugas en Zona Roja dentro de los 4 Bloques y te recetamos solo las piezas que necesitas.',
-  deliverable:
-    'Hoja de Ruta Diagnóstica de 1 Página, Análisis de Zona Roja y Prescripción de Paquete (100% acreditable a cualquier paquete en 7 días).',
+  price: '$195 · 1–2 días hábiles',
+  summary: 'Revisamos tus respuestas y señalamos qué revisar primero y qué falta confirmar. Tú decides si quieres ayuda para aplicar el plan.',
+  deliverable: 'Un plan de una página y una llamada de revisión de 30 minutos.',
 };
 
 export const SPIRAL_OUTER_ES = {
   id: 'horizon',
-  zoneLabel: 'Anillo Exterior · Cierre de Graduación Incluido',
+  zoneLabel: 'Incluido en cada paquete',
   name: 'Horizonte',
   price: 'Incluido en Cada Paquete',
   summary:
-    'Lo completamos en los últimos 15 minutos de cada paquete para que tus sistemas perduren después de nuestro trabajo. Te gradúas con números exactos de capacidad y contratación.',
+    'Al terminar cada paquete, revisamos cuánto trabajo puede asumir tu equipo y cuándo conviene contratar.',
   deliverable:
-    'Plan de Capacidad y Contratación a 12 Meses, acceso permanente VIP a la red de aliados Sorted Alumni y ciclo de reciprocidad.',
+    'Un plan de delegación y contratación a 12 meses, preguntas para especialistas y una plantilla de recomendación.',
 };
 
 export const SPIRAL_BLOCKS_ES: SpiralBlock[] = [
@@ -170,13 +168,13 @@ export const SPIRAL_BLOCKS_ES: SpiralBlock[] = [
     label: 'Bloque 3: Flujo de Caja',
     roleLabel: 'Precios Internos → Ventas Externas',
     summary:
-      'Costea cada ingrediente al centavo primero y luego despliega guiones claros para que cada nuevo cliente escale utilidad, no desgaste.',
+      'Compara precios y costos y usa guiones para explicar la cotización al cliente.',
     soloRedZone: true,
     tradeRedZone: true,
     soloLeakNote:
-      'Zona Roja común (Independiente): Cotizar al tanteo ignora horas de preparación, traslado y seguro—y tardar en responder hace que los buenos prospectos desaparezcan.',
+      'Si trabajas por tu cuenta, revisa si incluyes preparación, traslado y seguro al cotizar.',
     tradeLeakNote:
-      'Zona Roja común (Taller): Listas desordenadas en QuickBooks y complejidad sin recargo empujan el margen bruto por debajo del 35%.',
+      'Si tienes cuadrillas, compara cómo cotizan el mismo trabajo de preparación o una urgencia.',
   },
   {
     id: 'ownership',
@@ -189,9 +187,9 @@ export const SPIRAL_BLOCKS_ES: SpiralBlock[] = [
     soloRedZone: false,
     tradeRedZone: false,
     soloLeakNote:
-      'Protección en Paralelo: Separa cuentas personales y de negocio desde el inicio y cubre vacíos de seguro GL/Licor/E&O con aliados verificados.',
+      'Prepara preguntas sobre separación de cuentas y cobertura para tu contador y tu agente de seguros.',
     tradeLeakNote:
-      'Control Ejecutivo: Sustituye el revisar el saldo el viernes por un Tablero de 3 Lentes conectado con QBO y tu CPA.',
+      'Usa un tablero semanal para revisar cobros y costos por trabajo con tu contador.',
   },
 ];
 
@@ -203,11 +201,9 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     blockLabel: 'Bloque 1: Identidad',
     role: 'Internal',
     title: '01. Posicionamiento',
-    hook: 'Define tu servicio más rentable, perfila a tus clientes ideales y pon una frontera firme contra clientes problema.',
-    deliverable:
-      'Carta de Posicionamiento de 1 Página, Tabla de Promesa X → Y, Matriz de Qué Hacemos / Qué No Hacemos y Filtro Imprimible de 5 Banderas Rojas.',
-    problemSolved:
-      'Te saca de la guerra de precios y filtra a los clientes difíciles antes de que entren a tu agenda.',
+    hook: '¿Aceptas trabajos que exigen más tiempo del que valen?',
+    deliverable: 'Un perfil de cliente, una lista de trabajos que aceptas o rechazas y cinco preguntas para evaluar consultas.',
+    problemSolved: 'Usa las preguntas para decidir si un trabajo te conviene antes de cotizar.',
     bundles: ['Motor de Margen y Cotización', 'Negocio Llave en Mano', 'Pieza Individual ($250)'],
   },
   {
@@ -217,11 +213,9 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     blockLabel: 'Bloque 1: Identidad',
     role: 'Internal',
     title: '02. Menú',
-    hook: 'Convierte cotizaciones personalizadas en paquetes Bueno / Mejor / Superior con límites claros—antes de tocar precios.',
-    deliverable:
-      'Lista de Eliminación 80/20, Menú Bueno / Mejor / Superior con Límites de Alcance, Paquete Ancla a Medida y Oferta Recurrente B2B.',
-    problemSolved:
-      'Elimina el desgaste de cotizar desde cero y el trabajo extra gratis al hacer que el cliente elija entre niveles claros.',
+    hook: '¿Cada pedido acaba siendo un paquete a medida?',
+    deliverable: 'Tres niveles de servicio con sus límites y opciones de trabajo personalizado o recurrente.',
+    problemSolved: 'Muestra qué incluye cada nivel y qué requiere otra cotización.',
     bundles: [
       'Motor de Margen y Cotización',
       'Negocio Llave en Mano',
@@ -236,11 +230,9 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     blockLabel: 'Bloque 2: Experiencia',
     role: 'Internal',
     title: '03. Recorrido',
-    hook: 'Ordena cada paso desde el anticipo hasta el cierre para que tus clientes se sientan atendidos sin perseguirte por mensajes.',
-    deliverable:
-      'Plano de 4 Etapas del Servicio (Reserva → Preparación → Entrega → Cierre) + PDF de Mapa de Expectativas para el Cliente.',
-    problemSolved:
-      'Elimina olvidos, clientes sin preparación, anticipos perdidos y cadenas interminables de mensajes.',
+    hook: '¿Los clientes preguntan a cada rato qué sigue?',
+    deliverable: 'Un plan de reserva, preparación, entrega y cierre, más una guía para el cliente.',
+    problemSolved: 'Compara lo que debe hacer tu equipo con lo que espera el cliente en cada etapa.',
     bundles: ['Negocio Llave en Mano', 'Pieza Individual ($250)'],
   },
   {
@@ -250,11 +242,9 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     blockLabel: 'Bloque 2: Experiencia',
     role: 'Internal',
     title: '04. Sistemas',
-    hook: 'Saca tu estándar de calidad de tu cabeza hacia checklists laminados de alto contraste que cualquier ayudante o cuadrilla puede seguir.',
-    deliverable:
-      'Checklists Laminados de 3 Fases (Carga/Preparación, Ritmo de Entrega, Control Final) + Guía de Campo Día Uno para Nuevas Contrataciones.',
-    problemSolved:
-      'Elimina retrabajos y permite que ayudantes o cuadrillas entreguen tu estándar 10/10 sin supervisión constante.',
+    hook: '¿Tienes que estar presente para revisar cada detalle?',
+    deliverable: 'Una lista imprimible de preparación, ejecución y revisión final, más una guía para el primer día.',
+    problemSolved: 'Entrega a cada nuevo integrante los pasos y controles de calidad que esperas que siga.',
     bundles: [
       'Motor de Margen y Cotización',
       'Negocio Llave en Mano',
@@ -269,11 +259,9 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     blockLabel: 'Bloque 3: Flujo de Caja',
     role: 'Internal',
     title: '05. Precios',
-    hook: 'Costea cada ingrediente, hora de preparación y recargo de complejidad para cotizar en 60 segundos protegiendo 50%+ de margen bruto.',
-    deliverable:
-      'Matriz QBO 6 Base + A la Carta (con Auditoría de 5 Filtros B2B), Recargos 50%/75%/100%, Mínimo de Rechazo y Hoja Laminada de Cotización Rápida.',
-    problemSolved:
-      'Sustituye los cálculos al tanteo y el desorden en QuickBooks por márgenes matemáticamente protegidos en cada trabajo.',
+    hook: '¿Tus cotizaciones incluyen traslado, preparación y extras?',
+    deliverable: 'Una tabla de precios, un mínimo por trabajo, condiciones de pago, ajustes por complejidad y un guion para cotizar.',
+    problemSolved: 'Compara las tarifas propuestas con tus costos y tu meta de margen antes de cotizar.',
     bundles: [
       'Motor de Margen y Cotización',
       'Negocio Llave en Mano',
@@ -288,11 +276,9 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     blockLabel: 'Bloque 3: Flujo de Caja',
     role: 'External',
     title: '06. Conexión',
-    hook: 'Responde consultas en 15 segundos y defiende tu precio completo con calma usando guiones consultivos palabra por palabra.',
-    deliverable:
-      'Manual Consultivo de Ventas de 4 Fases, Respuestas Rápidas de 15 Segundos para SMS/WhatsApp y Tarjetas de Respuesta a Objeciones de Precio.',
-    problemSolved:
-      'Detiene el que te dejen en visto y los descuentos por pánico—llevando a clientes serios directo al anticipo.',
+    hook: '¿Se detiene la conversación cuando envías el precio?',
+    deliverable: 'Guiones de primer contacto, una guía de ventas en cuatro etapas y respuestas a objeciones frecuentes.',
+    problemSolved: 'Explica el alcance, responde dudas sobre el precio y ofrece un siguiente paso.',
     bundles: ['Negocio Llave en Mano', 'Pieza Individual ($250)'],
   },
   {
@@ -302,11 +288,9 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     blockLabel: 'Bloque 4: Propiedad',
     role: 'Parallel Protection',
     title: '07. Protección',
-    hook: 'Se activa temprano en paralelo tras Launchpad o 01. Posicionamiento para que trámites legales, bancarios y de seguro nunca frenen tu avance.',
-    deliverable:
-      'Checklist de LLC/DBA y Separación Bancaria Profit First, Auditoría de Seguro GL / Licor / E&O y Presentaciones Directas a Aliados Locales.',
-    problemSolved:
-      'Protege tu patrimonio personal y ahorra semanas al avanzar con abogado, corredor de seguros y CPA en paralelo a los Bloques 1–3.',
+    hook: '¿Quién revisa tus contratos, cuentas y seguros?',
+    deliverable: 'Una lista de trámites, preguntas sobre seguros y contratos y un plan de contacto con especialistas.',
+    problemSolved: 'Identifica qué consultar con tu abogado, corredor de seguros o contador.',
     bundles: ['Negocio Llave en Mano', 'Pieza Individual ($250)'],
   },
   {
@@ -316,11 +300,9 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     blockLabel: 'Bloque 4: Propiedad',
     role: 'Internal',
     title: '08. Tablero',
-    hook: 'Cambia la ansiedad de revisar el banco el viernes por un pulso semanal de 15 minutos con tu margen real, cierres y flujo de caja.',
-    deliverable:
-      'Tablero Semanal de 3–5 Métricas (Independiente) o Tablero Financiero Adaptativo de 3 Lentes (Caja, Margen y Utilización) + Entrega QBO/CPA.',
-    problemSolved:
-      'Te da claridad semanal real para decidir sobre precios, contrataciones y efectivo con datos en lugar de corazonadas.',
+    hook: '¿Sabes qué cifras requieren atención esta semana?',
+    deliverable: 'Un tablero semanal con fuentes de datos, metas sugeridas y puntos de revisión para ti o tu equipo.',
+    problemSolved: 'Revisa los cobros, el margen por trabajo y la carga de trabajo antes de decidir qué cambiar.',
     bundles: ['Negocio Llave en Mano', 'Sprint Comercial B2B', 'Pieza Individual ($250)'],
   },
 ];
@@ -328,26 +310,23 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
 export const DELIVERABLE_PREVIEWS_ES = [
   {
     id: 'roadmap',
-    tabLabel: 'Hoja de Ruta Launchpad',
-    brickTag: 'Entrega de Launchpad · En 1–2 Días Hábiles',
-    title: 'Hoja de Ruta Diagnóstica Espiral (1 Página)',
-    caption:
-      'Todo proceso inicia con una hoja clara que aísla tus 1–2 fugas en Zona Roja antes de invertir un dólar en construcción.',
+    tabLabel: 'Plan de una página',
+    brickTag: 'Evaluación de $195 · Incluido',
+    title: 'Qué cambiar primero',
+    caption: 'Servicio independiente de coctelería para eventos',
     rows: [
-      { label: 'Perfil del Cliente', value: 'Mixóloga de Eventos Independiente · $140k/año · Prospectos que desaparecen' },
-      { label: 'Zona Roja #1 (Bloque 1 · 02. Menú)', value: 'Sin paquetes estándar; cada menú a medida toma 45 min por consulta' },
-      { label: 'Zona Roja #2 (Bloque 3 · 05. Precios)', value: 'Sin mínimos de traslado/montaje ni costo de seguro de licor $2M en tarifas' },
-      { label: 'Disparo Paralelo (07. Protección)', value: 'Presentación inmediata con corredor de seguro de licor + cuentas Profit First' },
-      { label: 'Paquete Recetado', value: 'Motor de Margen y Cotización ($795) — $195 de Launchpad acreditados al 100%' },
+      { label: 'Prioridad 1', value: 'Cada menú a medida toma 45 minutos. Ofrece paquetes definidos antes de preparar una propuesta personalizada.' },
+      { label: 'Prioridad 2', value: 'El precio no cubre el traslado ni el montaje. Fija un mínimo para ambos e inclúyelo en cada cotización.' },
+      { label: 'Qué medir', value: 'Compara el tiempo por cotización y los gastos de traslado sin cobrar antes y después de los cambios.' },
+      { label: 'Ayuda opcional', value: 'Motor de Ganancia y Cotización ($795), si quieres que preparemos los paquetes y la hoja de precios.' },
     ],
   },
   {
     id: 'quick-quote',
-    tabLabel: 'Hoja Cotización 60 Seg',
-    brickTag: 'Entrega 02. Menú y 05. Precios · Tarjeta Laminada',
-    title: 'Matriz de Cotización Rápida en 60 Segundos',
-    caption:
-      'Deja de perder prospectos por tardar 3 días en cotizar. Cotiza Bueno / Mejor / Superior con multiplicadores de complejidad al instante.',
+    tabLabel: 'Hoja de cotización',
+    brickTag: 'Herramienta opcional · Costo adicional',
+    title: 'Hoja de cotización',
+    caption: 'Compara qué incluye cada nivel y cuándo cobrar más.',
     rows: [
       { label: 'Mínimo de Rechazo', value: '$450 reserva mínima · 50% de anticipo no reembolsable para apartar fecha' },
       { label: 'BUENO · Servicio Estándar', value: 'Alcance base únicamente · Límite estricto de 2 líneas · Tarifa base (1.0x)' },
@@ -358,11 +337,10 @@ export const DELIVERABLE_PREVIEWS_ES = [
   },
   {
     id: 'hire-checklist',
-    tabLabel: 'Checklist Laminado Día Uno',
-    brickTag: 'Entrega 04. Sistemas · SOP Resistente al Agua',
-    title: 'Estándar de Ejecución en 3 Fases y Guía Día Uno',
-    caption:
-      'Diseñado en tipografía de alto contraste lista para laminar en camioneta, maleta de eventos o estación de estudio.',
+    tabLabel: 'Lista para el equipo',
+    brickTag: 'Herramienta opcional · Costo adicional',
+    title: 'Lista para el equipo',
+    caption: 'Qué revisar antes, durante y al terminar el trabajo.',
     rows: [
       { label: 'Fase 1 · Carga / Preparación', value: 'Verificación de 12 puntos · Cero consumibles faltantes antes de salir' },
       { label: 'Fase 2 · Llegada y Ritmo', value: 'Aviso 15 min antes · Confirmación de alcance · Protección del espacio' },
@@ -377,7 +355,7 @@ export const CORE_VALUES_ES: CoreValueItem[] = [
     number: '01',
     title: 'Claridad',
     statement:
-      'Cortar el caos operativo diario con diagnósticos directos y hojas de ruta simples para que cada dueño sepa siempre cuál es su siguiente paso correcto.',
+      'Dar al dueño una prioridad por escrito, una acción concreta y una forma de revisar el avance.',
   },
   {
     number: '02',
@@ -396,26 +374,26 @@ export const CORE_VALUES_ES: CoreValueItem[] = [
 export const PRICING_TIERS_ES: PricingTier[] = [
   {
     id: 'profit-quoting',
-    tierLabel: 'Nivel 2 · Mejor',
+    tierLabel: 'Precios y cotizaciones',
     name: BUNDLE_MAP['profit-quoting'].nameEs,
     price: BUNDLE_MAP['profit-quoting'].price,
     turnaround: '5–7 días hábiles · Tarifa fija única',
-    audience: 'Para Operadores Solos con Fugas de Margen',
+    audience: 'Para quienes necesitan cotizaciones uniformes con límites claros',
     bricksIncluded: BUNDLE_MAP['profit-quoting'].bricksIncludedEs,
     highlights: [
       '01. Posicionamiento — Carta Estratégica y Filtro de Banderas Rojas',
       '02. Menú — Paquetes Bueno / Mejor / Superior con Límites de Alcance',
-      '04. Sistemas — Checklists Laminados de 3 Fases y Guía Día Uno',
-      '05. Precios — Matriz ABC y Hoja de Cotización Rápida en 60 Segundos',
+      '04. Sistemas — Tres listas de trabajo y una guía para el primer día',
+      '05. Precios — Hoja de cotización con precios mínimos y reglas para extras',
       'Horizonte — Plan de Capacidad y Contratación a 12 Meses',
     ],
   },
   {
     id: 'business-in-a-box',
-    tierLabel: 'Nivel 3 · Superior · Más Popular',
+    tierLabel: 'Servicios integrales',
     name: BUNDLE_MAP['business-in-a-box'].nameEs,
     price: BUNDLE_MAP['business-in-a-box'].price,
-    turnaround: '5–10 días hábiles · Sistema completo terminado',
+    turnaround: '5–10 días hábiles · Los ocho servicios',
     audience: 'Sistema Integral para Profesionales Independientes',
     bricksIncluded: BUNDLE_MAP['business-in-a-box'].bricksIncludedEs,
     highlights: [
@@ -423,7 +401,7 @@ export const PRICING_TIERS_ES: PricingTier[] = [
       'Bloque 2: Experiencia — 03. Recorrido y 04. Sistemas',
       'Bloque 3: Flujo de Caja — 05. Precios y 06. Conexión',
       'Bloque 4: Propiedad — 07. Protección (Aliados VIP) y 08. Tablero',
-      'Horizonte — Cierre a 12 Meses + Acceso Permanente a Aliados',
+      'Horizonte — Plan de delegación y contratación a 12 meses',
     ],
     featured: true,
   },
@@ -433,19 +411,19 @@ export const PRICING_TIERS_ES: PricingTier[] = [
     name: BUNDLE_MAP['b2b-scaling'].nameEs,
     price: BUNDLE_MAP['b2b-scaling'].price,
     turnaround: '7–10 días hábiles · Para negocios de $500k–$2M',
-    audience: 'Para Equipos que Corrigen Desvíos de Margen y Estimación',
+    audience: 'Para equipos que necesitan unificar precios entre estimadores',
     bricksIncluded: BUNDLE_MAP['b2b-scaling'].bricksIncludedEs,
     highlights: [
       '02. Menú — Paquetes Comerciales y Mantenimiento Recurrente B2B',
-      '04. Sistemas — Checklists Laminados para Cuadrillas y Guía Día Uno',
-      '05. Precios — Auditoría QBO de 5 Filtros y Motor de Precios 6 Base',
+      '04. Sistemas — Listas para cuadrillas y guía para el primer día',
+      '05. Precios — Matriz de precios y ajustes por complejidad',
       '08. Tablero — Tablero Financiero Adaptativo de 3 Lentes + Entrega CPA',
       'Horizonte — Hoja de Ruta de Capacidad y Contratación a 12 Meses',
     ],
   },
   {
     id: 'fractional-gm',
-    tierLabel: 'Ancla Empresarial · Varias Cuadrillas',
+    tierLabel: 'Implementación presencial',
     name: BUNDLE_MAP['fractional-gm'].nameEs,
     price: BUNDLE_MAP['fractional-gm'].price,
     turnaround: 'Implementación presencial a la medida',
@@ -475,7 +453,7 @@ export const PARTNER_ECOSYSTEM_ES = [
   {
     role: 'CPA / Contador',
     scope:
-      'Catálogo limpio en QBO, separación bancaria Profit First, margen por proyecto e impuestos trimestrales sin sorpresas.',
+      'Catálogo de cuentas en QBO, separación de fondos, margen por proyecto y planificación de impuestos trimestrales.',
   },
   {
     role: 'Marketing Digital / Web',

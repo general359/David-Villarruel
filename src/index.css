@@ -74,6 +74,15 @@
     background: #ffffff !important;
     border: none !important;
   }
+  .print-brief-surface[data-kind="launchpad"] {
+    padding: 0;
+    * { line-height: 1.28; margin-block: 2px; }
+    p, li { font-size: 10pt; }
+    section { break-inside: avoid; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .p-4, .p-5 { padding: 8px; }
+    section[data-option], section[data-option] * { color: #2B2F36; background: white; }
+  }
   .no-print {
     display: none !important;
   }

@@ -3,6 +3,9 @@ import { Check, Copy, Download, Eye, EyeOff, Mail, Printer } from 'lucide-react'
 import {
   buildClientDeliveryEmail,
   buildStandaloneDeliverableHtml,
+  evidenceLines,
+  launchpadLabels,
+  type LaunchpadEvidence,
   type GeneratedDeliverableResult,
 } from '../lib/deliverables';
 import { KamonMark } from './KamonMark';
@@ -23,9 +26,19 @@ export function DeliverableViewer({
   operator = false,
 }: DeliverableViewerProps) {
   const isEs = result.lang === 'es';
+  const labels = launchpadLabels(isEs);
+  const evidence = (source?: LaunchpadEvidence) => source && (
+    <div className="border-l-2 border-[#C85A28] pl-3 space-y-1 text-xs leading-relaxed [overflow-wrap:anywhere]">
+      {evidenceLines(source, isEs).map((line, i) => <p key={i}>{line}</p>)}
+    </div>
+  );
   const [showQa, setShowQa] = useState(operator);
   const flags = result.deliverable.consultantQaFlags;
-  const reviewChecks = flags?.length ? flags : isEs
+  const reviewChecks = flags?.length ? flags : result.kind === 'launchpad'
+    ? isEs
+      ? ['Compara cada cita con la respuesta completa. ¿Respalda la interpretación?', 'Confirma las dudas con el cliente antes de recomendar una compra.']
+      : ['Read each full answer. Does it support the interpretation beside the quote?', 'Check open questions with the client before recommending a purchase.']
+    : isEs
     ? ['Confirma las cifras y los supuestos con el cliente.', 'Verifica el responsable y el siguiente paso antes de entregar.']
     : ['Verify figures and assumptions against the intake.', 'Confirm an owner and next step before release.'];
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -131,7 +144,7 @@ export function DeliverableViewer({
       </div>
 
       {/* Printable 1-Page Architectural Operational Asset */}
-      <article className="print-brief-surface bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-8 space-y-6 text-left">
+      <article data-kind={result.kind} className="print-brief-surface bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-8 space-y-6 text-left">
         {!operator && <p className="text-xs font-mono uppercase text-burnt-hover">{isEs ? 'Borrador para revisión' : 'Draft for review'}</p>}
         {/* Document Header */}
         <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b-2 border-[#2B2F36]">
@@ -203,20 +216,20 @@ export function DeliverableViewer({
               <p className="text-sm sm:text-base text-[#2B2F36] leading-relaxed font-medium">
                 {result.deliverable.executiveSnapshot}
               </p>
+              {evidence(result.deliverable.snapshotEvidence)}
             </section>
 
             {/* Top 1-2 Red-Zone Bottlenecks */}
             <section className="space-y-3">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs
-                  ? '02 · Fugas Prioritarias en Zona Roja'
-                  : '02 · Priority Red-Zone Bottlenecks'}
+                02 · {labels.priorities}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {!result.deliverable.redZoneBottlenecks.length && <p className="text-sm col-span-full">{labels.noPriorities}</p>}
                 {result.deliverable.redZoneBottlenecks.map((leak, idx) => (
                   <div
                     key={`${leak.brickName}-${idx}`}
-                    className="p-4 bg-[#F4F1EA] border border-[#C85A28] space-y-2"
+                    className="only:col-span-full p-4 bg-[#F4F1EA] border border-[#C85A28] space-y-2"
                   >
                     <p className="font-mono text-[11px] text-[#C85A28]">
                       {leak.blockName} · {leak.brickName}
@@ -225,8 +238,9 @@ export function DeliverableViewer({
                       {leak.leakDiagnosis}
                     </p>
                     <p className="text-xs text-[#5A606B] leading-relaxed">
-                      {leak.whyInternalFirst}
+                      <strong>{labels.impact}</strong> · {leak.whyInternalFirst}
                     </p>
+                    {evidence(leak.evidence)}
                   </div>
                 ))}
               </div>
@@ -235,13 +249,14 @@ export function DeliverableViewer({
             {/* Discovered Buyer Segments */}
             <section className="space-y-3">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
-                {isEs ? '03 · Segmentos de Clientes Detectados' : '03 · Discovered Buyer Segments'}
+                03 · {labels.buyers}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {!result.deliverable.discoveredBuyerSegments.length && <p className="text-sm col-span-full">{labels.noBuyers}</p>}
                 {result.deliverable.discoveredBuyerSegments.map((seg, idx) => (
                   <div
                     key={`${seg.segment}-${idx}`}
-                    className="p-4 bg-[#F4F1EA] border border-[#D4CFC4] space-y-1.5"
+                    className="only:col-span-full p-4 bg-[#F4F1EA] border border-[#D4CFC4] space-y-1.5"
                   >
                     <p className="font-display text-sm font-bold text-[#2B2F36]">{seg.segment}</p>
                     <p className="text-xs text-[#5A606B] leading-relaxed">
@@ -256,22 +271,21 @@ export function DeliverableViewer({
                       </strong>
                       {seg.marginPotential}
                     </p>
+                    {evidence(seg.evidence)}
                   </div>
                 ))}
               </div>
             </section>
 
             {/* Prescribed Bundle */}
-            <section className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-3">
+            <section data-option className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                    {isEs
-                      ? '04 · Receta de Paquete a Tarifa Fija'
-                      : '04 · Prescribed Flat-Fee Bundle'}
+                    04 · {labels.option}
                   </p>
                   <h4 className="font-display text-xl font-bold mt-0.5">
-                    {result.deliverable.prescribedBundle.bundleName}
+                    {result.deliverable.prescribedBundle.bundleName || labels.noOption}
                   </h4>
                 </div>
                 <span className="font-mono text-2xl font-semibold text-[#FAF8F4]">
@@ -281,16 +295,21 @@ export function DeliverableViewer({
               <p className="text-xs sm:text-sm text-[#E8E3D8]/90 leading-relaxed">
                 {result.deliverable.prescribedBundle.rationale}
               </p>
-              <p className="font-mono text-[11px] text-[#E8E3D8]">
-                {isEs ? 'Piezas incluidas: ' : 'Included bricks: '}
-                {result.deliverable.prescribedBundle.includedBricks.join(' · ')}
-              </p>
-              <div className="pt-2 border-t border-[#F4F1EA]/20 text-xs text-[#E8E3D8]/85">
-                <strong className="font-mono text-[#C85A28]">
-                  {isEs ? '07. Protección en Paralelo: ' : '07. Parallel Protection: '}
-                </strong>
-                {result.deliverable.prescribedBundle.parallelProtectionNote}
-              </div>
+              {evidence(result.deliverable.prescribedBundle.evidence)}
+              {result.deliverable.prescribedBundle.includedBricks.length > 0 && (
+                <p className="font-mono text-[11px] text-[#E8E3D8]">
+                  {isEs ? 'Piezas incluidas: ' : 'Included bricks: '}
+                  {result.deliverable.prescribedBundle.includedBricks.join(' · ')}
+                </p>
+              )}
+              {result.deliverable.prescribedBundle.parallelProtectionNote && (
+                <div className="pt-2 border-t border-[#F4F1EA]/20 text-xs text-[#E8E3D8]/85">
+                  <strong className="font-mono text-[#C85A28]">
+                    {isEs ? '07. Protección en Paralelo: ' : '07. Parallel Protection: '}
+                  </strong>
+                  {result.deliverable.prescribedBundle.parallelProtectionNote}
+                </div>
+              )}
             </section>
 
             {/* Immediate Actions + Review Call Triage */}
@@ -856,12 +875,12 @@ export function DeliverableViewer({
         {/* 06. CONNECTING DELIVERABLE BODY */}
         {result.kind === 'connecting' && (
           <div className="space-y-6">
-            {/* 15-Second Triage Auto-Responders */}
+            {/* First-response templates */}
             <section className="space-y-3">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                 {isEs
-                  ? '01 · Respuestas Automáticas de Filtro en 15 Segundos (Sin Cotización a Medida)'
-                  : '01 · 15-Second Phone / DM / Text Triage Auto-Responders'}
+                  ? '01 · Plantillas de primer contacto (Sin Cotización a Medida)'
+                  : '01 · First replies for calls, messages and texts'}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {result.deliverable.triageAutoResponders.map((item, idx) => (
@@ -976,12 +995,12 @@ export function DeliverableViewer({
               </ul>
             </section>
 
-            {/* Insurance & Contract Gap Audit */}
+            {/* Insurance and contract questions */}
             <section className="space-y-2.5">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                 {isEs
-                  ? '02 · Auditoría de Brechas en Seguros y Contratos (Riesgo Patrimonial)'
-                  : '02 · Insurance & Contract Gap Audit (Personal Liability Risks)'}
+                  ? '02 · Preguntas sobre seguros y contratos'
+                  : '02 · Insurance and contract questions'}
               </p>
               <div className="border border-[#C85A28] overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
@@ -991,7 +1010,7 @@ export function DeliverableViewer({
                         {isEs ? 'Área de Riesgo' : 'Risk Area'}
                       </th>
                       <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Brecha Detectada' : 'Current Gap'}
+                        {isEs ? 'Brecha Detectada' : 'Point to check'}
                       </th>
                       <th className="py-2.5 px-3 font-medium">
                         {isEs ? 'Acción Inmediata' : 'Immediate Action'}
@@ -1021,15 +1040,15 @@ export function DeliverableViewer({
             <section className="space-y-2.5">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
                 {isEs
-                  ? '03 · Plan de Enlace con Red Local VIP (5 Especialistas Verificados)'
-                  : '03 · Recommended VIP Local Partner Handoff Plan (5 Vetted Nodes)'}
+                  ? '03 · Especialistas que puedes consultar'
+                  : '03 · Specialists to consider'}
               </p>
               <div className="border border-[#2B2F36] overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-[#E8E3D8] border-b border-[#2B2F36] font-mono text-[11px] uppercase text-[#2B2F36]">
                       <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Nodo Local VIP' : 'Vetted Local Node'}
+                        {isEs ? 'Especialista' : 'Specialist'}
                       </th>
                       <th className="py-2.5 px-3 font-medium">
                         {isEs ? 'Prioridad' : 'Priority'}
@@ -1225,13 +1244,13 @@ export function DeliverableViewer({
               </div>
             </section>
 
-            {/* Permanent Sorted Alumni VIP Partner Access + 3-Referral Reciprocity Loop */}
+            {/* Questions for specialists + 3-Referral Reciprocity Loop */}
             <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-3">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
                   {isEs
-                    ? '03 · Acceso Permanente VIP Exalumnos Sorted'
-                    : '03 · Permanent Sorted Alumni VIP Partner Access'}
+                    ? '03 · Preguntas para especialistas'
+                    : '03 · Questions for specialists'}
                 </p>
                 <ul className="space-y-2 text-xs text-[#2B2F36] leading-relaxed">
                   {result.deliverable.alumniVipPartnerAccess.map((item, idx) => (

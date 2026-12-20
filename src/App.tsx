@@ -25,6 +25,7 @@ import { PricingIntakePage } from './components/PricingIntakePage';
 import { ProtectionIntakePage } from './components/ProtectionIntakePage';
 import { ScorecardIntakePage } from './components/ScorecardIntakePage';
 import { SpiralCanvasDiagram } from './components/SpiralCanvasDiagram';
+import { BundleCredit, PlanPreview, ServiceHome, ServiceSteps } from './components/ServiceHome';
 import { Step0DiagnosticModal } from './components/Step0DiagnosticModal';
 import { Step1IntakePage } from './components/Step1IntakePage';
 import { SystemsIntakePage } from './components/SystemsIntakePage';
@@ -53,8 +54,8 @@ const NAV_ITEMS: {
   labelEs: string;
   hash: string;
 }[] = [
-  { page: 'spiral', labelEn: 'Spiral', labelEs: 'Espiral', hash: 'spiral' },
-  { page: 'who-we-serve', labelEn: 'Who We Serve', labelEs: 'A Quién Servimos', hash: 'who-we-serve' },
+  { page: 'spiral', labelEn: 'How it works', labelEs: 'Cómo funciona', hash: 'spiral' },
+  { page: 'who-we-serve', labelEn: 'Who we serve', labelEs: 'A quién servimos', hash: 'who-we-serve' },
   { page: 'pricing', labelEn: 'Pricing', labelEs: 'Precios', hash: 'pricing' },
   { page: 'about', labelEn: 'About', labelEs: 'Nosotros', hash: 'about' },
   { page: 'partners', labelEn: 'Partners', labelEs: 'Aliados', hash: 'partners' },
@@ -160,12 +161,12 @@ export default function App() {
   const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const [previewIndex, selectPreview] = useState(0);
   const [activeBlock, setActiveBlock] = useState<'all' | SpiralBlockId>('all');
   const [expandedBricks, setExpandedBricks] = useState<Record<string, boolean>>({
     'brick-02': true,
     'brick-05': true,
   });
-  const [activePreviewId, setActivePreviewId] = useState<string>(content.deliverablePreviews[0].id);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -423,31 +424,22 @@ export default function App() {
   }
 
   const currentPage = route.page;
-  const primaryCtaLabel = isEs ? 'Inicia tu Launchpad — $195' : 'Start Your Launchpad — $195';
+  const primaryCtaLabel = isEs ? 'Iniciar evaluación · $195' : 'Start assessment · $195';
 
   const visibleBricks =
     activeBlock === 'all'
       ? content.spiralBricks
       : content.spiralBricks.filter((brick) => brick.blockId === activeBlock);
 
-  const activePreview =
-    content.deliverablePreviews.find((p) => p.id === activePreviewId) ||
-    content.deliverablePreviews[0];
-
   return (
     <div className="min-h-screen bg-[#F4F1EA] text-[#2B2F36] flex flex-col">
-      {/* Quiet Top Bar — Strict 3-Zone Contract */}
-      <header
-        className={`sticky top-0 z-40 bg-[#F4F1EA]/95 backdrop-blur-xs ${
-          currentPage === 'home' ? '' : 'border-b border-[#D4CFC4]'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-40 bg-bone/95 backdrop-blur-xs border-b border-hairline">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-1 sm:gap-5">
           {/* Zone 1: Brand Wordmark -> Home */}
           <button
             type="button"
             onClick={() => navigateToPage('home')}
-            className="inline-flex items-center gap-2.5 font-display text-sm font-extrabold tracking-[0.08em] text-[#2B2F36] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 sm:gap-2.5 font-display text-[11px] sm:text-sm font-extrabold tracking-[0.08em] text-[#2B2F36] whitespace-nowrap shrink-0"
           >
             <KamonMark className="w-5 h-5 text-[#2B2F36] shrink-0" />
             <span>SORTED VENTURES</span>
@@ -456,7 +448,7 @@ export default function App() {
           {/* Zone 2: 5 Quiet Clickable Menu Links */}
           <nav
             aria-label={isEs ? 'Navegación principal' : 'Primary navigation'}
-            className="hidden lg:flex items-center gap-7 text-sm font-medium"
+            className="hidden xl:flex items-center gap-6 text-sm font-medium"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = currentPage === item.page;
@@ -479,18 +471,19 @@ export default function App() {
           </nav>
 
           {/* Zone 3: Single Primary Action */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
+            <LanguageToggle />
             <button
               type="button"
               onClick={() => openLaunchpad()}
-              className="hidden sm:inline-flex items-center justify-center px-4 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center justify-center px-4 py-2 bg-[#ad491e] text-white text-xs font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap shrink-0"
             >
               {primaryCtaLabel}
             </button>
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden w-10 h-10 flex items-center justify-center text-[#2B2F36]"
+              className="xl:hidden w-10 h-10 flex items-center justify-center text-[#2B2F36]"
               aria-label={
                 mobileMenuOpen
                   ? isEs
@@ -509,7 +502,7 @@ export default function App() {
 
         {/* Mobile Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-[#FAF8F4] border-t border-b border-[#D4CFC4] px-6 py-5 space-y-4">
+          <div className="xl:hidden bg-[#FAF8F4] border-t border-b border-[#D4CFC4] px-6 py-5 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-[#E8E3D8]">
               <span className="font-mono text-[11px] text-[#5A606B]">
                 {isEs ? 'Idioma' : 'Language'}
@@ -542,7 +535,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openLaunchpad()}
-              className="w-full py-3 px-4 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] transition-colors"
+              className="w-full py-3 px-4 bg-[#ad491e] text-white text-sm font-semibold hover:bg-[#AF4C1F] transition-colors"
             >
               {primaryCtaLabel}
             </button>
@@ -551,196 +544,61 @@ export default function App() {
       </header>
 
       <main className="flex-1 flex flex-col">
-        {/* Subtle Language Switcher Utility Bar (Keeps Header Strictly 3-Zone) */}
-        <div
-          className={
-            currentPage === 'partners'
-              ? 'bg-[#2B2F36]'
-              : currentPage === 'about'
-              ? 'bg-[#FAF8F4]'
-              : 'bg-transparent'
-          }
-        >
-          <div className="max-w-7xl mx-auto px-6 pt-3 flex justify-end">
-            <LanguageToggle inverted={currentPage === 'partners'} />
-          </div>
-        </div>
-
-        {/* ============================================================
-            HOME — ULTRA-MINIMAL CENTERED COMPOSITION WITH SPIRAL
-           ============================================================ */}
         {currentPage === 'home' && (
-          <section className="flex-1 flex flex-col items-center justify-center px-6 py-4">
-            <div className="w-full max-w-2xl mx-auto flex flex-col items-center text-center">
-              <h1
-                className="font-display font-bold tracking-[-0.03em] text-[#2B2F36] leading-[1.1] text-balance"
-                style={{ fontSize: 'clamp(1.85rem, 3.2vw, 2.75rem)' }}
-              >
-                {isEs
-                  ? 'Del caos operativo a una hoja de ruta rentable.'
-                  : 'Operational chaos into a lucrative roadmap.'}
-              </h1>
-
-              {/* Ultra-Minimal Centered Interactive Inside-Out Spiral */}
-              <div className="w-full my-5">
-                <SpiralCanvasDiagram />
-              </div>
-
-              {/* Clean Centered Two-Button Pair */}
-              <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
-                <button
-                  type="button"
-                  onClick={() => openLaunchpad()}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap"
-                >
-                  <span>{primaryCtaLabel}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigateToPage('spiral')}
-                  className="inline-flex items-center justify-center px-5 py-3 border border-[#D4CFC4] bg-[#FAF8F4] text-[#2B2F36] text-sm font-medium hover:border-[#2B2F36] transition-colors whitespace-nowrap"
-                >
-                  {isEs ? 'Cómo Funciona' : 'How It Works'}
-                </button>
-              </div>
-            </div>
-          </section>
+          <ServiceHome onStart={() => openLaunchpad()} onPricing={() => navigateToPage('pricing')} cta={primaryCtaLabel} />
         )}
 
-        {/* ============================================================
-            PAGE 2: SPIRAL (4 BLOCKS, 8 BRICKS & DELIVERABLE PREVIEWS)
-           ============================================================ */}
         {currentPage === 'spiral' && (
           <section className="flex-1 border-b border-[#D4CFC4] drafting-grid-bg">
             <div className="max-w-7xl mx-auto px-6 py-10 lg:py-14 space-y-12">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-                <div className="lg:col-span-7">
-                  <p className="font-mono text-xs text-[#C85A28] mb-2">
-                    {isEs
-                      ? 'Espiral de Adentro Hacia Afuera · Sorted Ventures'
-                      : 'Sorted Ventures Inside-Out Spiral'}
-                  </p>
-                  <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#2B2F36] text-balance">
-                    {isEs
-                      ? 'Asegura Identidad, Experiencia y Precios Antes de Acelerar las Ventas.'
-                      : 'Lock In Identity, Curate & Pricing Before Pouring Fuel on Sales.'}
-                  </h1>
-                </div>
-                <div className="lg:col-span-5">
-                  <p className="text-sm text-[#5A606B] leading-relaxed">
-                    {isEs ? (
-                      <>
-                        Los bloques <strong className="text-[#2B2F36]">01 al 05</strong> son 100%
-                        internos. <strong className="text-[#2B2F36]">02. Menú</strong> define tus
-                        paquetes llave en mano sin cálculos de costos;{' '}
-                        <strong className="text-[#2B2F36]">05. Precios</strong> costea cada insumo
-                        al centavo—para que <strong className="text-[#2B2F36]">06. Conexión</strong>{' '}
-                        escale ganancias, no agotamiento.
-                      </>
-                    ) : (
-                      <>
-                        Bricks <strong className="text-[#2B2F36]">01 through 05</strong> are 100%
-                        internal. <strong className="text-[#2B2F36]">02. Menu</strong> defines your
-                        turnkey packages with zero cost math;{' '}
-                        <strong className="text-[#2B2F36]">05. Pricing</strong> prices every
-                        ingredient to the penny—so{' '}
-                        <strong className="text-[#2B2F36]">06. Connecting</strong> scales profit,
-                        not burnout.
-                      </>
-                    )}
-                  </p>
-                </div>
+              <div className="space-y-8">
+                <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+                  {isEs ? 'Cómo funciona la evaluación de $195' : 'How the $195 assessment works'}
+                </h1>
+                <ServiceSteps />
               </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 border border-[#2B2F36] bg-[#FAF8F4] divide-y lg:divide-y-0 lg:divide-x divide-[#2B2F36]">
-                <div className="lg:col-span-4 p-6 bg-[#2B2F36] text-[#F4F1EA]">
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                    {content.spiralCenter.zoneLabel}
-                  </p>
-                  <h2 className="font-display text-xl font-bold mt-1.5">
-                    {content.spiralCenter.name} · {content.spiralCenter.price}
+              <div className="grid gap-6 items-center border-y border-hairline py-8">
+                <div className="max-w-2xl mx-auto text-center space-y-5">
+                  <h2 className="font-display text-3xl font-bold tracking-tight">
+                    {isEs ? '¿Qué puedes hacer con tu plan?' : 'What can you do with the plan?'}
                   </h2>
-                  <p className="text-xs text-[#E8E3D8]/90 leading-relaxed mt-3">
-                    {content.spiralCenter.summary}
+                  <p className="leading-relaxed">
+                    {isEs ? 'Puedes hacer los cambios por tu cuenta. Si necesitas ayuda, puedes contratar herramientas como una hoja para cotizar o una lista para tu equipo.'
+                      : 'You can make the changes yourself. If you want help, you can pay us to build tools like a quoting sheet or a crew checklist.'}
                   </p>
+                  <p className="text-sm leading-relaxed text-slate-muted"><BundleCredit /></p>
+                  <button type="button" onClick={() => navigateToPage('pricing')} className="font-semibold underline underline-offset-4">
+                    {isEs ? 'Ver precios' : 'See pricing'}
+                  </button>
                 </div>
-
-                <div className="lg:col-span-5 p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {content.spiralBlocks.map((block) => (
-                    <div key={block.id} className="space-y-1">
-                      <p className="font-mono text-[11px] text-[#C85A28]">{block.roleLabel}</p>
-                      <p className="font-display text-sm font-bold text-[#2B2F36]">{block.label}</p>
-                      <p className="text-xs text-[#5A606B] leading-relaxed">{block.summary}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="lg:col-span-3 p-6 bg-[#E8E3D8]/55">
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
-                    {content.spiralOuter.zoneLabel}
-                  </p>
-                  <h2 className="font-display text-lg font-bold text-[#2B2F36] mt-1.5">
-                    {content.spiralOuter.name}
-                  </h2>
-                  <p className="text-xs text-[#5A606B] leading-relaxed mt-2">
-                    {content.spiralOuter.deliverable}
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-[#FAF8F4] border border-[#D4CFC4] px-6 py-4">
-                <p className="text-xs text-[#2B2F36] leading-relaxed">
-                  {isEs ? (
-                    <>
-                      <strong className="font-mono text-[#C85A28]">
-                        Ahorro de Tiempo en Paralelo (07. Protección):
-                      </strong>{' '}
-                      La revisión de LLC, separación bancaria Profit First y presentaciones con
-                      seguros GL/Licor/E&amp;O arrancan justo después de Launchpad o 01.
-                      Posicionamiento para avanzar en paralelo mientras se construyen los Bloques
-                      1–3.
-                    </>
-                  ) : (
-                    <>
-                      <strong className="font-mono text-[#C85A28]">
-                        Parallel Time-Saver (07. Protection):
-                      </strong>{' '}
-                      LLC review, Profit First banking separation, and GL/Liquor/E&amp;O insurance
-                      intros launch right after Launchpad or 01. Positioning so setup runs in
-                      parallel while Blocks 1–3 are built.
-                    </>
-                  )}
-                </p>
+                <SpiralCanvasDiagram />
               </div>
 
               <div className="space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
                     <h2 className="font-display text-xl font-bold text-[#2B2F36]">
-                      {isEs ? '4 Bloques · 8 Piezas Modulares' : '4 Blocks · 8 Modular Bricks'}
+                      {isEs ? 'Servicios opcionales' : 'Optional services'}
                     </h2>
                     <p className="text-xs text-[#5A606B] mt-0.5">
                       {isEs
-                        ? 'Haz clic en cualquier pieza para ver el entregable terminado y el cuello de botella que resuelve.'
-                        : 'Click any brick to inspect the finished asset delivered and bottleneck fixed.'}
+                        ? 'Elige un servicio para ver qué incluye.'
+                        : 'Choose a service to see what it includes.'}
                     </p>
                   </div>
 
                   <div
-                    role="tablist"
+                    role="group"
                     aria-label={
                       isEs
-                        ? 'Filtrar piezas por bloque de la Espiral'
-                        : 'Filter bricks by Inside-Out Spiral block'
+                        ? 'Filtrar por área'
+                        : 'Filter services by area'
                     }
                     className="flex flex-wrap items-center gap-1 p-1 bg-[#E8E3D8] border border-[#D4CFC4]"
                   >
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={activeBlock === 'all'}
+                      aria-pressed={activeBlock === 'all'}
                       onClick={() => setActiveBlock('all')}
                       className={`px-3 py-2 text-xs font-mono transition-colors whitespace-nowrap ${
                         activeBlock === 'all'
@@ -748,14 +606,13 @@ export default function App() {
                           : 'text-[#2B2F36] hover:bg-[#FAF8F4]'
                       }`}
                     >
-                      {isEs ? 'Las 8 Piezas' : 'All 8 Bricks'}
+                      {isEs ? 'Todos los servicios' : 'All services'}
                     </button>
                     {content.spiralBlocks.map((block) => (
                       <button
                         key={block.id}
                         type="button"
-                        role="tab"
-                        aria-selected={activeBlock === block.id}
+                        aria-pressed={activeBlock === block.id}
                         onClick={() => setActiveBlock(block.id)}
                         className={`px-3 py-2 text-xs font-mono transition-colors whitespace-nowrap ${
                           activeBlock === block.id
@@ -791,7 +648,11 @@ export default function App() {
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-3">
                               <span className="font-mono text-xs text-[#5A606B]">
-                                {brick.blockLabel} · {brick.role}
+                                {brick.blockLabel} · {isEs ? ({
+                                  Internal: 'Interno', External: 'Externo',
+                                  'Parallel Protection': 'Protección en paralelo',
+                                  'Internal → External': 'Interno → Externo',
+                                })[brick.role] : brick.role}
                               </span>
                               {isExpanded ? (
                                 <ChevronUp className="w-4 h-4 text-[#5A606B] shrink-0" />
@@ -811,8 +672,8 @@ export default function App() {
                           {!isExpanded && (
                             <p className="font-mono text-[11px] text-[#2B2F36] mt-5 pt-3 border-t border-[#E8E3D8]">
                               {isEs
-                                ? 'Ver entregable y cuello de botella'
-                                : 'Inspect deliverable & bottleneck'}
+                                ? 'Ver qué incluye'
+                                : 'See what’s included'}
                             </p>
                           )}
                         </button>
@@ -821,7 +682,7 @@ export default function App() {
                           <div className="px-6 pb-6 pt-4 border-t border-[#D4CFC4] bg-[#F4F1EA]/70 space-y-3.5">
                             <div>
                               <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36] mb-1">
-                                {isEs ? 'Entregable Tangible' : 'Tangible Deliverable'}
+                                {isEs ? 'Qué recibes' : 'What you receive'}
                               </p>
                               <p className="text-xs text-[#2B2F36] leading-relaxed">
                                 {brick.deliverable}
@@ -829,7 +690,7 @@ export default function App() {
                             </div>
                             <div>
                               <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28] mb-1">
-                                {isEs ? 'Cuello de Botella Resuelto' : 'Bottleneck Solved'}
+                                {isEs ? 'Para qué sirve' : 'How it helps'}
                               </p>
                               <p className="text-xs text-[#5A606B] leading-relaxed">
                                 {brick.problemSolved}
@@ -849,82 +710,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-[#FAF8F4] border border-[#2B2F36]">
-                <div className="px-6 py-4 border-b border-[#D4CFC4] flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div>
-                    <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                      {isEs
-                        ? 'Activos Tangibles — No Llamadas de Coaching'
-                        : 'Tangible Assets — Not Coaching Calls'}
-                    </p>
-                    <h2 className="font-display text-lg font-bold text-[#2B2F36]">
-                      {isEs ? 'Ejemplos de Hojas Entregables' : 'Sample Deliverable Sheets'}
-                    </h2>
-                  </div>
-                  <div
-                    role="tablist"
-                    aria-label={
-                      isEs
-                        ? 'Explorar ejemplos de hojas entregables'
-                        : 'Inspect sample deliverable sheets'
-                    }
-                    className="flex flex-wrap gap-1 p-1 bg-[#E8E3D8] border border-[#D4CFC4]"
-                  >
-                    {content.deliverablePreviews.map((preview) => (
-                      <button
-                        key={preview.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={activePreview.id === preview.id}
-                        onClick={() => setActivePreviewId(preview.id)}
-                        className={`px-3 py-1.5 text-xs font-mono transition-colors whitespace-nowrap ${
-                          activePreview.id === preview.id
-                            ? 'bg-[#2B2F36] text-[#F4F1EA]'
-                            : 'text-[#2B2F36] hover:bg-[#FAF8F4]'
-                        }`}
-                      >
-                        {preview.tabLabel}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                  <div className="lg:col-span-4 space-y-3">
-                    <p className="font-mono text-xs text-[#C85A28]">{activePreview.brickTag}</p>
-                    <h3 className="font-display text-2xl font-bold tracking-tight text-[#2B2F36]">
-                      {activePreview.title}
-                    </h3>
-                    <p className="text-sm text-[#5A606B] leading-relaxed">
-                      {activePreview.caption}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => openLaunchpad(`${activePreview.title}`)}
-                      className="inline-flex items-center gap-2 pt-2 font-mono text-xs font-medium text-[#C85A28] hover:text-[#2B2F36]"
-                    >
-                      {primaryCtaLabel}
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="lg:col-span-8 border border-[#2B2F36] bg-[#F4F1EA] divide-y divide-[#D4CFC4]">
-                    {activePreview.rows.map((row) => (
-                      <div
-                        key={row.label}
-                        className="px-5 py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs"
-                      >
-                        <span className="sm:col-span-4 font-mono font-semibold text-[#2B2F36]">
-                          {row.label}
-                        </span>
-                        <span className="sm:col-span-8 text-[#5A606B] leading-relaxed">
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <PlanPreview index={previewIndex} select={selectPreview} onPricing={() => navigateToPage('pricing')} />
             </div>
           </section>
         )}
@@ -947,10 +733,11 @@ export default function App() {
                   </h1>
                 </div>
                 <div className="lg:col-span-5 space-y-2">
-                  {content.stressQuotes.map((quote) => (
-                    <p key={quote} className="text-xs text-[#5A606B] italic leading-relaxed">
-                      {quote}
-                    </p>
+                  {content.ownerQuestions.map(({ question, change }) => (
+                    <div key={question} className="border-l-2 border-[#C85A28] pl-3 py-1">
+                      <p className="font-semibold">{question}</p>
+                      <p className="text-sm text-slate-muted leading-relaxed">{change}</p>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -1017,12 +804,12 @@ export default function App() {
 
                     <div className="px-7 sm:px-8 py-4 border-t border-[#D4CFC4] bg-[#F4F1EA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <span className="font-mono text-xs text-[#5A606B]">
-                        {isEs ? 'Ruta Típica: ' : 'Typical Path: '}
+                        {isEs ? 'Paquetes opcionales · ' : 'Optional bundles · '}
                         <strong className="text-[#2B2F36]">{track.recommendedPath}</strong>
                       </span>
                       <button
                         type="button"
-                        onClick={() => openLaunchpad(track.title)}
+                        onClick={() => openLaunchpad()}
                         className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#C85A28] hover:text-[#2B2F36] transition-colors whitespace-nowrap shrink-0"
                       >
                         {primaryCtaLabel}
@@ -1060,63 +847,26 @@ export default function App() {
         {currentPage === 'pricing' && (
           <section className="flex-1 border-b border-[#D4CFC4]">
             <div className="max-w-7xl mx-auto px-6 py-10 lg:py-14 space-y-10">
-              <div className="max-w-2xl">
-                <p className="font-mono text-xs text-[#C85A28] mb-2">
-                  {isEs
-                    ? 'Sistema Modular de Tarifa Fija'
-                    : 'Flat-Fee Modular Packaging System'}
-                </p>
-                <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#2B2F36] text-balance">
-                  {isEs
-                    ? 'Tarifas Fijas Transparentes. Activos Operativos Terminados. Cero Igualas.'
-                    : 'Transparent Flat Fees. Finished Operational Assets. Zero Retainers.'}
-                </h1>
-              </div>
-
-              {/* Mandatory Center Entry: Launchpad ($195) */}
-              <div className="bg-[#2B2F36] text-[#F4F1EA] border border-[#2B2F36] p-7 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                <div className="lg:col-span-8 space-y-2">
-                  <p className="font-mono text-xs text-[#C85A28]">
-                    {isEs
-                      ? 'Launchpad · Entrada Obligatoria · 1–2 Días Hábiles'
-                      : 'Launchpad · Mandatory Entry · 1–2 Business Days'}
-                  </p>
-                  <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                    {isEs ? (
-                      <>
-                        Launchpad — Hoja de Ruta Diagnóstica y Receta de Zona Roja —{' '}
-                        <span className="font-mono text-[#F4F1EA]">$195</span>
-                      </>
-                    ) : (
-                      <>
-                        Launchpad — Spiral Diagnostic Roadmap &amp; Red-Zone Prescription —{' '}
-                        <span className="font-mono text-[#F4F1EA]">$195</span>
-                      </>
-                    )}
+              <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+                {isEs ? 'La evaluación cuesta $195. Tú decides si necesitas más.' : 'Start with a $195 assessment. Choose what comes next.'}
+              </h1>
+              <div className="bg-slate-ink text-bone p-6 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <div className="lg:col-span-8 space-y-3">
+                  <h2 className="font-display text-2xl font-bold tracking-tight">
+                    {isEs ? 'Evaluación Launchpad · $195' : 'Launchpad business assessment · $195'}
                   </h2>
-                  <p className="text-sm text-[#E8E3D8]/90 leading-relaxed max-w-2xl">
-                    {isEs ? (
-                      <>
-                        Todo cliente nuevo inicia en Launchpad para no autodiagnosticar ni comprar
-                        piezas innecesarias. Incluye revisión de 8 preguntas, llamada de diagnóstico
-                        de 30 minutos, análisis de brechas en 1 página y receta de paquete a medida.{' '}
-                        <strong>100% acreditado si avanzas dentro de 7 días.</strong>
-                      </>
-                    ) : (
-                      <>
-                        Every new client starts at Launchpad so you never self-diagnose or buy
-                        bricks you do not need. Includes your 8-question snapshot review, 30-minute
-                        triage call, 1-Page Spiral Gap Analysis, and custom bundle prescription.{' '}
-                        <strong>100% credited if upgrading within 7 days.</strong>
-                      </>
-                    )}
+                  <p className="leading-relaxed">
+                    {isEs
+                      ? 'Primero revisamos tus respuestas a 8 preguntas. En 1–2 días hábiles recibes un plan de una página con las prioridades que respaldan tus respuestas y lo que falta por confirmar. La llamada de revisión de 30 minutos está incluida.'
+                      : 'We start by reviewing your answers to 8 questions. In 1–2 business days, you get a one-page plan with the priorities your answers support and what we still need to check. A 30-minute review call is included.'}
                   </p>
+                  <p className="text-sm text-linen leading-relaxed"><BundleCredit /></p>
                 </div>
                 <div className="lg:col-span-4 flex lg:justify-end">
                   <button
                     type="button"
-                    onClick={() => openLaunchpad('Launchpad ($195)')}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap"
+                    onClick={() => openLaunchpad()}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 bg-[#ad491e] text-white text-sm font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap"
                   >
                     <span>{primaryCtaLabel}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -1124,7 +874,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* 4 Bundle Cards */}
+              <h2 className="font-display text-2xl font-bold">{isEs ? 'Paquetes opcionales' : 'Optional bundles'}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
                 {content.pricingTiers.map((tier) => (
                   <div
@@ -1139,7 +889,7 @@ export default function App() {
                       <div
                         className={`px-6 py-3 border-b font-mono text-[11px] flex items-center justify-between ${
                           tier.featured
-                            ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
+                            ? 'bg-[#ad491e] text-white border-[#C85A28]'
                             : 'bg-[#E8E3D8]/60 text-[#5A606B] border-[#D4CFC4]'
                         }`}
                       >
@@ -1187,7 +937,7 @@ export default function App() {
                         onClick={() => openLaunchpad(`${tier.name} (${tier.price})`)}
                         className={`w-full py-3 px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
                           tier.featured
-                            ? 'bg-[#C85A28] text-[#FAF8F4] hover:bg-[#AF4C1F]'
+                            ? 'bg-[#ad491e] text-white hover:bg-[#AF4C1F]'
                             : 'bg-[#2B2F36] text-[#F4F1EA] hover:bg-[#1e2126]'
                         }`}
                       >
@@ -1203,31 +953,31 @@ export default function App() {
                 <div>
                   <p className="font-mono text-xs text-[#C85A28]">
                     {isEs
-                      ? 'Pieza Individual · Ajuste Quirúrgico · 2–3 Días Hábiles'
-                      : 'Single Brick · À La Carte Targeted Fix · 2–3 Business Days'}
+                      ? 'Servicio individual · 2–3 Días Hábiles'
+                      : 'Individual service · 2–3 Business Days'}
                   </p>
                   <p className="font-display text-lg font-bold text-[#2B2F36] mt-0.5">
                     {isEs ? (
                       <>
-                        Cualquier 1 Pieza Individual (01–08) —{' '}
+                        Un servicio individual (01–08) —{' '}
                         <span className="font-mono">$250</span>
                       </>
                     ) : (
                       <>
-                        Any 1 Standalone Brick (01–08) — <span className="font-mono">$250</span>
+                        One standalone service (01–08) — <span className="font-mono">$250</span>
                       </>
                     )}
                   </p>
                   <p className="text-xs text-[#5A606B] mt-1">
                     {isEs
-                      ? 'Disponible para ex-clientes de Sorted y operadores que necesitan resolver una sola pieza (de 01. Posicionamiento a 08. Tablero) tras completar Launchpad ($195).'
-                      : 'Available for Sorted Alumni and operators needing one surgical fix (01. Positioning through 08. Scorecard) after completing Launchpad ($195).'}
+                      ? 'Disponible después de la evaluación o para clientes anteriores. El crédito de $195 solo se aplica a paquetes.'
+                      : 'Available after the assessment or for returning clients. The $195 credit applies only to bundles.'}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() =>
-                    openLaunchpad(isEs ? 'Pieza Individual ($250)' : 'Single Brick ($250)')
+                    openLaunchpad(isEs ? 'Servicio individual ($250)' : 'Individual service ($250)')
                   }
                   className="px-5 py-2.5 border border-[#2B2F36] text-xs font-semibold text-[#2B2F36] hover:bg-[#E8E3D8] transition-colors whitespace-nowrap shrink-0"
                 >
@@ -1235,26 +985,8 @@ export default function App() {
                 </button>
               </div>
 
-              <p className="text-xs text-[#5A606B] leading-relaxed border-t border-[#D4CFC4] pt-5">
-                {isEs ? (
-                  <>
-                    <strong className="text-[#2B2F36]">
-                      100% tarifas fijas—cero sorpresas por hora.
-                    </strong>{' '}
-                    Tu tarifa de $195 de Launchpad se acredita por completo hacia cualquier paquete
-                    contratado dentro de 7 días de recibir tu Hoja de Ruta. Incluye una ronda de
-                    ajustes por entregable durante tu llamada de entrega.
-                  </>
-                ) : (
-                  <>
-                    <strong className="text-[#2B2F36]">
-                      100% flat-fee pricing—zero hourly billing surprises.
-                    </strong>{' '}
-                    Your $195 Launchpad fee is credited in full toward any bundle upgraded within 7
-                    days of Roadmap delivery. Includes one round of refinement per deliverable
-                    during your handoff call.
-                  </>
-                )}
+              <p className="text-sm text-slate-muted border-t border-hairline pt-5">
+                {isEs ? 'Cada entrega incluye una ronda de ajustes durante la llamada de entrega.' : 'Each deliverable includes one round of revisions during your handoff call.'}
               </p>
             </div>
           </section>
@@ -1305,49 +1037,41 @@ export default function App() {
                       : 'General Manager Discipline, Without Corporate Fluff.'}
                   </h2>
                   <p className="font-mono text-xs text-[#5A606B] pt-2">
-                    {isEs
-                      ? `Remoto en Todo el País · Presencial: ${SITE_CONFIG.metroArea}`
-                      : `Remote Nationwide · On-Site: ${SITE_CONFIG.metroArea}`}
+                    {isEs ? 'Servicio remoto en todo el país · Consulta la disponibilidad presencial' : 'Remote nationwide · Ask about on-site availability'}
                   </p>
                 </div>
                 <div className="lg:col-span-7 space-y-4 text-sm text-[#5A606B] leading-relaxed">
                   {isEs ? (
                     <>
                       <p>
-                        Sorted Ventures nació de la dirección operativa práctica—viendo a
-                        profesionales independientes y dueños de oficios brillantemente capacitados
-                        trabajar semanas de 60 horas mientras perdían margen por cotizaciones
-                        improvisadas, acuerdos verbales y finanzas manejadas mirando el saldo del
-                        banco.
+                        Sorted Ventures nació de la experiencia en gerencia general, ventas y dirección de proyectos.
+                        Cuando te toca cubrir un puesto o preparar la nómina, documentar cómo cotizas
+                        y delegas suele quedar para después.
                       </p>
                       <p className="text-[#2B2F36]">
-                        Las empresas grandes pagan seis cifras por matemáticas de precios
-                        disciplinadas, SOPs repetibles y tableros semanales. Destilamos exactamente
-                        ese rigor en activos operativos rápidos a tarifa fija diseñados para
-                        operadores independientes y negocios locales en crecimiento.
+                        Puedes contratar solo la herramienta que necesitas por una tarifa fija.
+                        Preparamos la guía, la hoja de precios o la lista de trabajo contigo.
+                        Tú decides cómo aplicarla con tu equipo.
                       </p>
                     </>
                   ) : (
                     <>
                       <p>
-                        Sorted Ventures grew out of hands-on General Manager and operational
-                        leadership work—seeing brilliantly skilled independent pros and trade owners
-                        put in 60-hour weeks while losing margin to custom quoting, verbal
-                        boundaries, and bank-balance accounting.
+                        Sorted Ventures grew out of hands-on work in general management, sales and project management.
+                        When you’re covering a shift or running payroll, writing down how you quote
+                        a job or hand it off to someone else often has to wait.
                       </p>
                       <p className="text-[#2B2F36]">
-                        Large companies pay six figures for disciplined pricing math, repeatable
-                        SOPs, and weekly scorecards. We distilled that exact rigor into fast,
-                        flat-fee operational assets built specifically for independent operators and
-                        growing local shops.
+                        Choose the tool you need for a one-time fee. We build the guide, pricing sheet
+                        or crew checklist with you. You decide how to put it to work with your team.
                       </p>
                     </>
                   )}
                   <div className="pt-2">
                     <button
                       type="button"
-                      onClick={() => openLaunchpad(isEs ? 'Desde Nosotros' : 'From About Page')}
-                      className="inline-flex items-center gap-2 px-6 py-3 bg-[#C85A28] text-[#FAF8F4] text-xs font-semibold hover:bg-[#AF4C1F] transition-colors"
+                      onClick={() => openLaunchpad()}
+                      className="inline-flex items-center gap-2 px-6 py-3 bg-[#ad491e] text-white text-xs font-semibold hover:bg-[#AF4C1F] transition-colors"
                     >
                       <span>{primaryCtaLabel}</span>
                       <ArrowRight className="w-4 h-4" />
@@ -1386,7 +1110,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setPartnerOpen(true)}
-                    className="px-6 py-3.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap"
+                    className="px-6 py-3.5 bg-[#ad491e] text-white text-sm font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap"
                   >
                     {isEs ? 'Postularse como Aliado Local' : 'Apply as a Local Partner'}
                   </button>

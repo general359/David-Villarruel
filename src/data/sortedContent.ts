@@ -102,16 +102,16 @@ export const LAUNCHPAD_INDUSTRY_PRESETS: {
   { id: 'trades', label: 'Trades & Contracting', sampleTrade: 'Painting / Flooring / Remodeling' },
 ];
 
-export const CLIENT_STRESS_QUOTES = [
-  '“I’m working 60 hours a week and checking my bank account on Friday hoping I made money.”',
-  '“I’m exhausted from custom-quoting every job and dealing with scope creep.”',
-  '“I’m doing paperwork at 11:00 PM because everything lives in my head.”',
+export const OWNER_QUESTIONS = [
+  { question: 'You’re fully booked. Which jobs were worth repeating?', change: 'Compare payments and costs for each job on a weekly scorecard.' },
+  { question: 'Are you rewriting the same quote every night?', change: 'Use a service menu to show what each price includes.' },
+  { question: 'Does extra work get done before anyone approves the price?', change: 'A crew checklist names who asks for approval and who updates the invoice.' },
 ];
 
 export const OPERATOR_TRACKS: OperatorTrack[] = [
   {
     id: 'independent',
-    index: 'Track 01 · ~75% of Clients',
+    index: 'Track 01',
     title: 'Independent Service Providers & Solo Pros',
     audience: 'Solo Operators & 1–2 Helper Teams',
     examples:
@@ -123,18 +123,18 @@ export const OPERATOR_TRACKS: OperatorTrack[] = [
       'Commingled personal and business bank accounts—guessing your real take-home pay',
       'Saying yes to low-margin, high-stress clients just to stay busy',
     ],
-    outcomeTitle: 'Finished Operational Assets',
+    outcomeTitle: 'Optional tools we can build',
     outcomes: [
-      'Standardized Good / Better / Best Menu with airtight scope fences (02. Menu)',
-      'Print-ready 60-second Quick-Quote Sheet & 15-Second Phone Triage scripts (05. Pricing, 06. Connecting)',
-      'LLC/banking separation & GL/Liquor/E&O coverage audit via warm local partner intros (07. Protection)',
-      'Clear buyer boundaries that book high-margin clients at full price without discounting (01. Positioning)',
+      'A three-tier menu showing what each price includes and what costs extra (02. Menu)',
+      'A quote sheet and scripts for handling new inquiries (05. Pricing, 06. Connecting)',
+      'A checklist of banking, insurance and contract questions for your advisers (07. Protection)',
+      'A customer profile and questions to decide which jobs to quote (01. Positioning)',
     ],
     recommendedPath: 'Profit & Quoting Engine ($795) or Business-in-a-Box ($1,495)',
   },
   {
     id: 'tradeshops',
-    index: 'Track 02 · ~25% of Clients',
+    index: 'Track 02',
     title: 'Growing Trade & Service Shops ($500k–$2M)',
     audience: '2–3 Crews & Field Leads',
     examples:
@@ -146,12 +146,12 @@ export const OPERATOR_TRACKS: OperatorTrack[] = [
       'Tribal knowledge trapped in the owner’s head—doing paperwork at 11:00 PM',
       'Bank-balance accounting with zero weekly visibility into job profitability',
     ],
-    outcomeTitle: 'Finished Operational Assets',
+    outcomeTitle: 'Optional tools we can build',
     outcomes: [
-      'Clean 6-Core + À La Carte QBO pricing engine with 50% / 75% / 100% complexity markups (05. Pricing)',
-      'High-contrast laminated 3-phase checklists for Loadout, Battle Rhythm, and QA Walkaway (04. Systems)',
-      'Day-One Hire Field Guide so crews deliver your signature standard without babysitting (04. Systems)',
-      '3-Lens Adaptive Financial Scorecard wired for weekly QBO & CPA visibility (08. Scorecard)',
+      'A pricing matrix with proposed adjustments for rush work, preparation and access (05. Pricing)',
+      'Checklists for loading, doing the work and inspecting the finished job (04. Systems)',
+      'A first-day guide that spells out what new hires can do and when to ask for help (04. Systems)',
+      'A weekly scorecard with figures to pull from your records and review with your accountant (08. Scorecard)',
     ],
     recommendedPath: 'B2B Commercial Scaling Sprint ($2,495) or On-Site Fractional GM ($5,500+)',
   },
@@ -166,24 +166,22 @@ export const DISQUALIFIER_LIST = [
 
 export const SPIRAL_CENTER = {
   id: 'launchpad',
-  zoneLabel: 'Center · Mandatory Entry',
+  zoneLabel: 'First step',
   name: 'Launchpad',
-  price: '$195 Flat Fee · 1–2 Business Days',
-  summary:
-    'Mandatory starting point before a single asset is built. We extract your real operation in plain English, expose your 1–2 Red-Zone leaks across the 4 Blocks, and prescribe only the modular bricks you need.',
-  deliverable:
-    '1-Page Spiral Diagnostic Roadmap, Red-Zone Leak Analysis & Custom Bundle Prescription (100% credited toward any bundle within 7 days).',
+  price: '$195 · 1–2 business days',
+  summary: 'We review your answers and flag what to check first and what still needs confirmation. You decide whether you want help putting the plan to work.',
+  deliverable: 'A one-page plan and a 30-minute review call.',
 };
 
 export const SPIRAL_OUTER = {
   id: 'horizon',
-  zoneLabel: 'Outer Ring · Built-In Graduation Close',
+  zoneLabel: 'Included with every bundle',
   name: 'Horizon',
   price: 'Built Into Every Bundle',
   summary:
-    'Completed during the final 15 minutes of every bundled build so your systems outlast our engagement. You graduate with exact capacity, burnout, and hiring math.',
+    'We finish each bundle by reviewing how much work your team can handle and when to consider hiring.',
   deliverable:
-    '1-Page 12-Month Capacity & Hiring Trigger Roadmap, permanent Sorted Alumni VIP partner access, and our 3-Referral Reciprocity Loop.',
+    'A 12-month plan for delegating and hiring, questions for specialists and a referral template.',
 };
 
 export const SPIRAL_BLOCKS: SpiralBlock[] = [
@@ -224,13 +222,13 @@ export const SPIRAL_BLOCKS: SpiralBlock[] = [
     label: 'Block 3: Cashflow',
     roleLabel: 'Internal Pricing → External Sales',
     summary:
-      'Price every ingredient to the penny first, then deploy plain-spoken scripts so every new lead scales profit instead of burnout.',
+      'Compare prices with costs and use reply templates to explain the quote to a customer.',
     soloRedZone: true,
     tradeRedZone: true,
     soloLeakNote:
-      'Common Solo Red-Zone: Guesswork quotes ignore hidden prep, travel, and COI costs—and slow custom replies cause good leads to ghost.',
+      'Solo review · Check whether your quote includes prep, travel and insurance costs.',
     tradeLeakNote:
-      'Common Trade Shop Red-Zone: Bloated QBO item lists and unpriced prep/rush complexity quietly compress crew gross margins below 35%.',
+      'Crew review · Compare how estimators price the same prep work or rush request.',
   },
   {
     id: 'ownership',
@@ -243,9 +241,9 @@ export const SPIRAL_BLOCKS: SpiralBlock[] = [
     soloRedZone: false,
     tradeRedZone: false,
     soloLeakNote:
-      'Parallel Protection: Separates personal and business bank accounts early and fixes GL/Liquor/E&O coverage gaps via warm local partner intros.',
+      'List questions about account separation and coverage for your accountant and insurance broker.',
     tradeLeakNote:
-      'Executive Steering: Replaces Friday bank-balance guessing with a weekly 3-Lens Scorecard synced to QBO and your CPA.',
+      'Use a weekly scorecard to review collections and job costs with your accountant.',
   },
 ];
 
@@ -257,11 +255,9 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     blockLabel: 'Block 1: Identity',
     role: 'Internal',
     title: '01. Positioning',
-    hook: 'Name your highest-profit craft, lock in your ideal buyer profiles, and draw a hard line against nightmare clients.',
-    deliverable:
-      '1-Page Strategic Positioning Charter, Segmented X → Y Value Promise Table, What We Do / Do Not Do Matrix, and Printable 5-Point Anti-Avatar Red Flag Filter.',
-    problemSolved:
-      'Stops you from competing on price with bargain hunters and filters out high-headache inquiries before they land on your calendar.',
+    hook: 'Do you take jobs that cost more time than they are worth?',
+    deliverable: 'A buyer profile, a list of work you accept or decline, and five questions to screen inquiries.',
+    problemSolved: 'Use the questions to decide whether a job fits before preparing a quote.',
     bundles: ['Profit & Quoting Engine', 'Business-in-a-Box', 'Single Brick ($250)'],
   },
   {
@@ -271,11 +267,9 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     blockLabel: 'Block 1: Identity',
     role: 'Internal',
     title: '02. Menu',
-    hook: 'Turn messy custom work into crisp Good / Better / Best turnkey packages with airtight scope fences—before adding price math.',
-    deliverable:
-      '80/20 Commodity Kill List, Good / Better / Best Service Menu with Rate Fences, Bespoke Decoy Anchor, and Recurring B2B / Continuity Offer.',
-    problemSolved:
-      'Ends custom-quoting exhaustion and scope creep by making buyers self-select clear tiers instead of negotiating every detail.',
+    hook: 'Does every request turn into a custom package?',
+    deliverable: 'Three service tiers with inclusions, exclusions and options for custom or recurring work.',
+    problemSolved: 'Point to what is included and what needs a separate quote.',
     bundles: ['Profit & Quoting Engine', 'Business-in-a-Box', 'B2B Commercial Scaling Sprint', 'Single Brick ($250)'],
   },
   {
@@ -285,11 +279,9 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     blockLabel: 'Block 2: Curate',
     role: 'Internal',
     title: '03. Journey',
-    hook: 'Choreograph every handoff from deposit to wrap-up so clients feel taken care of without chasing you for updates.',
-    deliverable:
-      '4-Stage Operational Journey Blueprint (Booking → Prep → Delivery → Closeout) + Branded Client-Facing Expectations Map PDF.',
-    problemSolved:
-      'Eliminates dropped handoffs, unprepared clients, missed deposits, and endless back-and-forth text threads.',
+    hook: 'Do clients keep asking what happens next?',
+    deliverable: 'A four-stage plan for booking, preparation, delivery and closeout, plus a client guide.',
+    problemSolved: 'Compare what your team needs to do with what the customer expects at each stage.',
     bundles: ['Business-in-a-Box', 'Single Brick ($250)'],
   },
   {
@@ -299,11 +291,9 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     blockLabel: 'Block 2: Curate',
     role: 'Internal',
     title: '04. Systems',
-    hook: 'Pull your signature quality out of your head onto waterproof, high-contrast checklists any helper or crew can follow.',
-    deliverable:
-      'Print-Ready Laminated 3-Phase Execution Checklists (Loadout/Prep, Delivery Rhythm, Final QA Walkaway) + Day-One Hire Field Guide.',
-    problemSolved:
-      'Eliminates rework and lets assistants or field crews hit your exact 10/10 standard without constant babysitting.',
+    hook: 'Do you have to be on site to check every detail?',
+    deliverable: 'A printable checklist for preparation, delivery and final inspection, plus a first-day guide.',
+    problemSolved: 'Give a new hire the steps and quality checks you expect them to follow.',
     bundles: ['Profit & Quoting Engine', 'Business-in-a-Box', 'B2B Commercial Scaling Sprint', 'Single Brick ($250)'],
   },
   {
@@ -313,11 +303,9 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     blockLabel: 'Block 3: Cashflow',
     role: 'Internal',
     title: '05. Pricing',
-    hook: 'Price every ingredient, prep hour, and complexity multiplier to the penny so you quote in 60 seconds at 50%+ gross margin.',
-    deliverable:
-      '6-Core + À La Carte QBO Pricing Matrix (with 5-Filter Audit for B2B), 50%/75%/100% Complexity Markups, Walk-Away Minimum Floor, and Laminated Quick-Quote Sheet.',
-    problemSolved:
-      'Replaces gut-feel pricing and QuickBooks SKU bloat with mathematically protected gross margins on every job.',
+    hook: 'Do estimates account for travel, setup and extra work?',
+    deliverable: 'A pricing matrix, minimum job price, payment terms, adjustments for complexity and a quoting script.',
+    problemSolved: 'Compare the proposed rates with your costs and margin target before sending a quote.',
     bundles: ['Profit & Quoting Engine', 'Business-in-a-Box', 'B2B Commercial Scaling Sprint', 'Single Brick ($250)'],
   },
   {
@@ -327,11 +315,9 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     blockLabel: 'Block 3: Cashflow',
     role: 'External',
     title: '06. Connecting',
-    hook: 'Respond to inquiries in 15 seconds and hold full price calmly using word-for-word consultative scripts.',
-    deliverable:
-      '4-Phase Consultative Sales Playbook, 15-Second Phone/DM Triage Auto-Responder Shortcuts, and Price Objection Counter Cards.',
-    problemSolved:
-      'Stops lead ghosting and panic discounting—moving qualified buyers straight to a paid deposit.',
+    hook: 'Do promising inquiries stall after you send a price?',
+    deliverable: 'First-response scripts, a four-stage sales guide and replies to common objections.',
+    problemSolved: 'Explain scope, answer price questions and offer a clear next step.',
     bundles: ['Business-in-a-Box', 'Single Brick ($250)'],
   },
   {
@@ -341,11 +327,9 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     blockLabel: 'Block 4: Ownership',
     role: 'Parallel Protection',
     title: '07. Protection',
-    hook: 'Triggered early in parallel right after Launchpad or 01. Positioning so entity, banking, and insurance setup never slows your build.',
-    deliverable:
-      'LLC/DBA & Profit First Bank Separation Checklist, GL / Liquor / E&O Insurance Gap Audit, and Warm Concierge Intros to Vetted Local Partners.',
-    problemSolved:
-      'Protects personal assets and saves weeks by running attorney, broker, and CPA handoffs alongside Blocks 1–3.',
+    hook: 'Who checks your contracts, accounts and coverage?',
+    deliverable: 'A setup checklist, questions about insurance and contracts, and a plan for specialist referrals.',
+    problemSolved: 'Identify what to discuss with your attorney, insurance broker or accountant.',
     bundles: ['Business-in-a-Box', 'Single Brick ($250)'],
   },
   {
@@ -355,11 +339,9 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     blockLabel: 'Block 4: Ownership',
     role: 'Internal',
     title: '08. Scorecard',
-    hook: 'Trade Friday bank-balance anxiety for a 15-minute weekly pulse on real gross margin, bookings, and cash.',
-    deliverable:
-      'Weekly 3–5 Metric Solo Scorecard or 3-Lens Adaptive Financial Scorecard (Cash, Margin & Utilization) + QBO/CPA Handoff Spec.',
-    problemSolved:
-      'Gives you clear weekly numbers so hiring, pricing, and cash decisions are backed by facts rather than gut feel.',
+    hook: 'Can you tell which numbers need attention this week?',
+    deliverable: 'A weekly scorecard with data sources, suggested targets and review prompts for a solo owner or a crew.',
+    problemSolved: 'Check collections, job margins and workload before deciding what to change.',
     bundles: ['Business-in-a-Box', 'B2B Commercial Scaling Sprint', 'Single Brick ($250)'],
   },
 ];
@@ -367,26 +349,23 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
 export const DELIVERABLE_PREVIEWS = [
   {
     id: 'roadmap',
-    tabLabel: 'Launchpad Roadmap',
-    brickTag: 'Launchpad Output · Delivered in 1–2 Days',
-    title: '1-Page Spiral Diagnostic Roadmap',
-    caption:
-      'Every engagement starts with a plain-spoken single-page triage sheet isolating your 1–2 Red-Zone leaks before you spend a dollar on a build.',
+    tabLabel: 'One-page plan',
+    brickTag: 'Included in the $195 assessment',
+    title: 'What to fix first',
+    caption: 'Independent bartender booking private events',
     rows: [
-      { label: 'Client Profile', value: 'Solo Event Mixologist · $140k/yr · High inquiry ghosting' },
-      { label: 'Red-Zone #1 (Block 1 · 02. Menu)', value: 'Zero standard packages; custom menus take 45 min per lead' },
-      { label: 'Red-Zone #2 (Block 3 · 05. Pricing)', value: 'No travel/setup minimums or $2M liquor COI cost built into rates' },
-      { label: 'Parallel Trigger (07. Protection)', value: 'Immediate warm intro to Commercial Liquor Liability Broker + Profit First banking' },
-      { label: 'Prescribed Bundle', value: 'Profit & Quoting Engine ($795) — $195 Launchpad credited in full' },
+      { label: 'First priority', value: 'Each custom menu takes 45 minutes. Offer standard packages before writing a custom quote.' },
+      { label: 'Second priority', value: 'Travel and setup are missing from the price. Set a minimum for both and include it in each quote.' },
+      { label: 'What to track', value: 'Compare time per quote and unbilled travel costs before and after the changes.' },
+      { label: 'Optional help', value: 'Profit & Quoting Engine ($795) if you want us to build the packages and pricing sheet.' },
     ],
   },
   {
     id: 'quick-quote',
-    tabLabel: '60-Sec Quick-Quote Sheet',
-    brickTag: '02. Menu & 05. Pricing Output · Laminated Card',
-    title: '60-Second Field & Phone Quick-Quote Matrix',
-    caption:
-      'Stop losing leads while taking 3 days to write an estimate. Quote Good / Better / Best tiers with built-in complexity multipliers on the spot.',
+    tabLabel: 'Quick-quote sheet',
+    brickTag: 'Optional tool · Additional cost',
+    title: 'Quick-quote sheet',
+    caption: 'See what each price covers and when to charge extra.',
     rows: [
       { label: 'Walk-Away Minimum Floor', value: '$450 minimum booking · 50% non-refundable deposit to lock date' },
       { label: 'GOOD · Standard Service', value: 'Core scope only · Strict 2-line boundary fence · Base rate (1.0x)' },
@@ -397,11 +376,10 @@ export const DELIVERABLE_PREVIEWS = [
   },
   {
     id: 'hire-checklist',
-    tabLabel: 'Laminated Day-One Checklist',
-    brickTag: '04. Systems Output · Waterproof Field / Studio SOP',
-    title: '3-Phase Execution Standard & Day-One Hire Checklist',
-    caption:
-      'Formatted in high-contrast typography ready to laminate for a work van, event kit, or studio station—so every job hits your 10/10 standard.',
+    tabLabel: 'Crew checklist',
+    brickTag: 'Optional tool · Additional cost',
+    title: 'Crew checklist',
+    caption: 'What to check before leaving, on arrival and at the end of a job.',
     rows: [
       { label: 'Phase 1 · Loadout / Station Prep', value: '12-point kit verification · Zero missing consumables before departure' },
       { label: 'Phase 2 · Arrival & Battle Rhythm', value: '15-min early text · Scope re-confirmation · Surface/space protection' },
@@ -416,7 +394,7 @@ export const CORE_VALUES: CoreValueItem[] = [
     number: '01',
     title: 'Clarity',
     statement:
-      'Cutting through daily operational chaos with plain-spoken diagnostics and simple roadmaps so business owners always know their next right move.',
+      'Give owners a written priority, a specific next step and a way to check progress.',
   },
   {
     number: '02',
@@ -435,34 +413,34 @@ export const CORE_VALUES: CoreValueItem[] = [
 export const PRICING_TIERS: PricingTier[] = [
   {
     id: 'profit-quoting',
-    tierLabel: 'Tier 2 · Better',
+    tierLabel: 'Pricing and quotes',
     name: BUNDLE_MAP['profit-quoting'].name,
     price: BUNDLE_MAP['profit-quoting'].price,
     turnaround: '5–7 business days · Flat-fee upfront',
-    audience: 'For Solo Operators Bleeding Margin',
+    audience: 'For owners who need consistent quotes and clearer scope',
     bricksIncluded: BUNDLE_MAP['profit-quoting'].bricksIncluded,
     highlights: [
       '01. Positioning — Strategic Charter & Anti-Avatar Red Flag Filter',
       '02. Menu — Good / Better / Best Turnkey Tiers with Scope Fences',
-      '04. Systems — Laminated 3-Phase Execution Checklists & Hire Guide',
-      '05. Pricing — ABC Pricing Matrix & 60-Second Quick-Quote Sheet',
+      '04. Systems — Three job checklists and a first-day training guide',
+      '05. Pricing — Quote sheet with minimum prices and rules for extras',
       'Horizon — 12-Month Capacity & Hiring Trigger Graduation Close',
     ],
   },
   {
     id: 'business-in-a-box',
-    tierLabel: 'Tier 3 · Best · Most Popular',
+    tierLabel: 'Full service package',
     name: BUNDLE_MAP['business-in-a-box'].name,
     price: BUNDLE_MAP['business-in-a-box'].price,
-    turnaround: '5–10 business days · Full operational turnkey',
-    audience: 'Complete Turnkey System for Independent Pros',
+    turnaround: '5–10 business days · All eight services',
+    audience: 'For owners who want the full set of tools',
     bricksIncluded: BUNDLE_MAP['business-in-a-box'].bricksIncluded,
     highlights: [
       'Block 1: Identity — 01. Positioning & 02. Menu',
       'Block 2: Curate — 03. Journey & 04. Systems',
       'Block 3: Cashflow — 05. Pricing & 06. Connecting',
       'Block 4: Ownership — 07. Protection (VIP Intros) & 08. Scorecard',
-      'Horizon — 12-Month Graduation Close + Alumni Partner Access',
+      'Horizon — A 12-month plan for delegation and hiring',
     ],
     featured: true,
   },
@@ -472,19 +450,19 @@ export const PRICING_TIERS: PricingTier[] = [
     name: BUNDLE_MAP['b2b-scaling'].name,
     price: BUNDLE_MAP['b2b-scaling'].price,
     turnaround: '7–10 business days · Built for $500k–$2M shops',
-    audience: 'For Multi-Crew Shops Fixing Estimator & Margin Drift',
+    audience: 'For crews that need consistent pricing across estimators',
     bricksIncluded: BUNDLE_MAP['b2b-scaling'].bricksIncluded,
     highlights: [
       '02. Menu — Commercial & Recurring B2B Maintenance Tiers',
-      '04. Systems — Crew-Ready Laminated Field SOPs & Day-One Hire Guide',
-      '05. Pricing — Full QBO 5-Filter SKU Audit & 6-Core Pricing Engine',
+      '04. Systems — Crew checklists and a first-day training guide',
+      '05. Pricing — Pricing matrix and adjustments for complex jobs',
       '08. Scorecard — 3-Lens Adaptive Financial Scorecard & CPA Spec',
       'Horizon — 12-Month Crew Capacity & Hiring Trigger Roadmap',
     ],
   },
   {
     id: 'fractional-gm',
-    tierLabel: 'Decoy Anchor · Multi-Crew',
+    tierLabel: 'On-site support',
     name: BUNDLE_MAP['fractional-gm'].name,
     price: BUNDLE_MAP['fractional-gm'].price,
     turnaround: 'Custom multi-week on-site engagement',
@@ -503,7 +481,7 @@ export const PRICING_TIERS: PricingTier[] = [
 export const PARTNER_ECOSYSTEM = [
   {
     role: 'Business Attorney',
-    scope: 'LLC / S-Corp setup, airtight client service agreements, deposit clauses, lien rights, and written scope-fence protection.',
+    scope: 'LLC / S-Corp setup, review of client service agreements, deposit clauses, lien rights, and written scope-fence protection.',
   },
   {
     role: 'Commercial Insurance Broker',
@@ -511,7 +489,7 @@ export const PARTNER_ECOSYSTEM = [
   },
   {
     role: 'CPA / Bookkeeper',
-    scope: 'Clean QBO chart of accounts, Profit First cash separation, job-level margin tracking, and zero-surprise quarterly taxes.',
+    scope: 'Clean QBO chart of accounts, Profit First cash separation, job-level margin tracking, and quarterly tax planning.',
   },
   {
     role: 'Digital Marketer / Web Partner',

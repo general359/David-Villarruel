@@ -391,8 +391,8 @@ export function Step0DiagnosticModal({
             <div className="min-w-0">
               <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C85A28]">
                 {isEs
-                  ? 'Launchpad · Hoja de Ruta Diagnóstica ($195)'
-                  : 'Launchpad · $195 Spiral Diagnostic Roadmap'}
+                  ? 'Evaluación Launchpad · $195'
+                  : 'Launchpad business assessment · $195'}
               </p>
               <h2
                 id="launchpad-modal-title"
@@ -400,11 +400,11 @@ export function Step0DiagnosticModal({
               >
                 {submittedId || notice
                   ? isEs
-                    ? 'Diagnóstico Launchpad Recibido'
-                    : 'Launchpad Snapshot Received'
+                    ? 'Respuestas recibidas'
+                    : 'Answers received'
                   : isEs
-                  ? 'Cuestionario Inicial Launchpad'
-                  : 'Launchpad Intake Questionnaire'}
+                  ? 'Cuéntanos cómo trabajas'
+                  : 'Tell us how you run your business'}
               </h2>
             </div>
           </div>
@@ -427,8 +427,8 @@ export function Step0DiagnosticModal({
             <span className="font-mono text-[#2B2F36]">
               {submittedId
                 ? isEs
-                  ? 'Registrado · Completa tu Reserva Launchpad de $195'
-                  : 'Snapshot Logged · Complete Your $195 Launchpad Booking'
+                  ? 'Siguientes pasos · Pago y reserva'
+                  : 'Next steps · Payment and scheduling'
                 : isEs
                 ? `Parte ${part} de 3 · ${
                     part === 1
@@ -456,12 +456,12 @@ export function Step0DiagnosticModal({
           {!submittedId && !notice && (
             <p className="text-xs text-[#5A606B] mt-2">
               {isEs
-                ? 'Responde con tus propias palabras—cero tecnicismos necesarios.'
-                : 'Answer in your own plain words—no corporate jargon needed.'}
+                ? '8 preguntas para tu plan. Revisamos el borrador de IA, que cita partes de tus respuestas. Omite nombres de clientes y datos confidenciales. El pago y la reserva se hacen por separado después del envío.'
+                : '8 questions for your plan. We review an AI draft that quotes parts of your answers. Leave out client names and sensitive details. Payment and scheduling are separate steps after you submit.'}
               {preselectedNote
                 ? isEs
-                  ? ` Paquete de interés: ${preselectedNote}.`
-                  : ` Selected bundle interest: ${preselectedNote}.`
+                  ? ` Te interesa ${preselectedNote}.`
+                  : ` Interested in ${preselectedNote}.`
                 : ''}
             </p>
           )}
@@ -477,13 +477,13 @@ export function Step0DiagnosticModal({
                   <Check className="w-4 h-4" />
                   <span>
                     {isEs
-                      ? `Guardado en la Cola de Evaluación · Ref ${submittedId}`
-                      : `Saved to Sorted Ventures Triage Queue · Ref ${submittedId}`}
+                      ? `Guardado para revisión · Ref ${submittedId}`
+                      : `Saved for review · Ref ${submittedId}`}
                   </span>
                 </div>
                 <div>
                   <h3 className="font-display text-xl font-bold text-[#2B2F36] mb-2">
-                    {isEs ? 'Tu diagnóstico está registrado' : 'Your diagnostic is on file'}
+                    {isEs ? 'Guardamos tus respuestas' : 'We saved your answers'}
                   </h3>
                   <p className="text-sm text-slate-muted">
                     {isEs ? 'Guarda la referencia para consultar o corregir tus respuestas.' : 'Keep the reference above if you need to ask a question or correct an answer.'}
@@ -500,8 +500,8 @@ export function Step0DiagnosticModal({
                       <div className="p-4 bg-[#E8E3D8] border border-[#2B2F36] flex flex-wrap items-center justify-between gap-3 no-print">
                         <span className="text-xs text-[#2B2F36]">
                           {isEs
-                            ? 'Continúa directo a 01. Posicionamiento con tus datos prellenados:'
-                            : 'Continue directly to 01. Positioning with your details pre-filled:'}
+                            ? 'Servicio opcional con costo adicional · Cuestionario de posicionamiento con tus datos.'
+                            : 'Optional paid service · Positioning questionnaire with your details pre-filled.'}
                         </span>
                         <button
                           type="button"
@@ -539,8 +539,8 @@ export function Step0DiagnosticModal({
                       </h4>
                       <p className="text-xs text-[#5A606B] mt-1 leading-relaxed">
                         {isEs
-                          ? '100% acreditado al total de cualquier paquete modular contratado dentro de 7 días de recibir tu Hoja de Ruta.'
-                          : '100% credited in full toward any modular build bundle upgraded within 7 days of Roadmap delivery.'}
+                          ? 'Descontamos los $195 si compras un paquete dentro de los 7 días naturales de recibir tu plan.'
+                          : 'Buy a bundle within 7 calendar days of receiving your plan for a full $195 credit.'}
                       </p>
                     </div>
                     {SITE_CONFIG.gatewayCheckoutUrl ? (
@@ -571,12 +571,12 @@ export function Step0DiagnosticModal({
                         {isEs ? (
                           <>
                             Horario preferido: <strong>{selectedWindowDisplay}</strong>. Revisaremos
-                            tus fugas en Zona Roja en vivo.
+                            tus prioridades contigo.
                           </>
                         ) : (
                           <>
                             Preferred window logged: <strong>{selectedWindowDisplay}</strong>. We
-                            will walk through your Red-Zone leaks live.
+                            will review your priorities together.
                           </>
                         )}
                       </p>
@@ -935,8 +935,8 @@ export function Step0DiagnosticModal({
             <>
               <span className="font-mono text-xs text-[#5A606B]">
                 {isEs
-                  ? 'Launchpad $195 · 100% acreditado en 7 días'
-                  : '$195 Launchpad · 100% credited within 7 days'}
+                  ? 'Evaluación · $195'
+                  : 'Business assessment · $195'}
               </span>
               <button
                 type="button"
@@ -992,8 +992,8 @@ export function Step0DiagnosticModal({
                       ? 'Guardando Launchpad...'
                       : 'Saving Launchpad...'
                     : isEs
-                    ? 'Enviar Launchpad'
-                    : 'Submit Launchpad Snapshot'}
+                    ? 'Enviar respuestas'
+                    : 'Submit answers'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}

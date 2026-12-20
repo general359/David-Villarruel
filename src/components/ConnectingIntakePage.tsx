@@ -19,21 +19,21 @@ const CONNECTING_CONFIG: BrickIntakeConfig = {
   titleEn: '06. Connecting',
   titleEs: '06. Conexión',
   introEn:
-    'Tell us how leads hit your phone and where deals stall. We will turn your raw answers into 15-second Phone/DM/Text triage auto-responders, a 4-phase consultative sales playbook, and zero-discount price objection counter cards.',
+    'Tell us how leads hit your phone and where deals stall. We will turn your raw answers into first-response templates for calls, texts and messages, a 4-phase consultative sales playbook, and zero-discount price objection counter cards.',
   introEs:
-    'Cuéntanos cómo llegan tus prospectos y dónde se frenan las ventas. Convertiremos tus respuestas en respuestas de filtro en 15 segundos, un manual consultivo de 4 fases y tarjetas anti-objeciones sin descuentos.',
+    'Cuéntanos cómo llegan tus prospectos y dónde se frenan las ventas. Convertiremos tus respuestas en plantillas para el primer contacto, un manual consultivo de 4 fases y tarjetas anti-objeciones sin descuentos.',
   submitLabelEn: 'Lock In 06. Connecting & Build Playbook',
   submitLabelEs: 'Guardar 06. Conexión y Generar Manual',
-  generatingLabelEn: 'Generating 15-Second Triage Scripts, Sales Playbook & Objection Cards...',
+  generatingLabelEn: 'Generating First-Response Templates, Sales Playbook & Objection Cards...',
   generatingLabelEs: 'Generando Guiones de Filtro, Manual Consultivo y Tarjetas Anti-Objeciones...',
   lockedBannerEn: '06. Connecting Intake Locked In',
   lockedBannerEs: '06. Conexión Guardado',
   successHeadlineEn: "You're all set—your automated 06. Connecting sales playbook is ready below.",
   successHeadlineEs: 'Listo—tu manual automatizado de ventas de 06. Conexión está listo abajo.',
   successSubEn:
-    'Copy your 15-second Phone/DM/Text auto-responders, review the 4-phase consultative deposit close, and print your zero-discount objection counter cards.',
+    'Copy your first-response templates, review the 4-phase consultative deposit close, and print your zero-discount objection counter cards.',
   successSubEs:
-    'Copia tus respuestas de filtro en 15 segundos, repasa las 4 fases hacia el anticipo y guarda tus tarjetas anti-objeciones sin descuentos.',
+    'Copia tus plantillas para el primer contacto, repasa las 4 fases hacia el anticipo y guarda tus tarjetas anti-objeciones sin descuentos.',
   questions: [
     {
       field: 'q1LeadChannels',
@@ -118,9 +118,9 @@ const CONNECTING_CONFIG: BrickIntakeConfig = {
     titleEn: 'Continue to 07. Protection',
     titleEs: 'Continuar a 07. Protección',
     descEn:
-      'Protect the cashflow you just engineered. Audit your entity, Profit First bank separation, insurance/contract gaps, and VIP local partner handoffs next.',
+      'Prepare a checklist of banking, insurance and contract questions to discuss with specialists.',
     descEs:
-      'Protege el flujo que acabas de construir. Audita ahora tu entidad legal, separación bancaria Profit First, seguros/contratos y enlaces con aliados locales VIP.',
+      'Prepara una lista de preguntas sobre cuentas bancarias, seguros y contratos para tus asesores.',
     ctaEn: 'Continue to 07. Protection',
     ctaEs: 'Ir a 07. Protección',
   },

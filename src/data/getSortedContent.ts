@@ -1,6 +1,6 @@
 import type { Lang } from '../lib/i18n';
 import {
-  CLIENT_STRESS_QUOTES,
+  OWNER_QUESTIONS,
   CORE_VALUES,
   DELIVERABLE_PREVIEWS,
   DISQUALIFIER_LIST,
@@ -18,7 +18,7 @@ import {
   SPIRAL_OUTER,
 } from './sortedContent';
 import {
-  CLIENT_STRESS_QUOTES_ES,
+  OWNER_QUESTIONS_ES,
   CORE_VALUES_ES,
   DELIVERABLE_PREVIEWS_ES,
   DISQUALIFIER_LIST_ES,
@@ -40,7 +40,7 @@ export function getSortedContent(lang: Lang) {
   if (lang === 'es') {
     return {
       industryPresets: LAUNCHPAD_INDUSTRY_PRESETS_ES,
-      stressQuotes: CLIENT_STRESS_QUOTES_ES,
+      ownerQuestions: OWNER_QUESTIONS_ES,
       operatorTracks: OPERATOR_TRACKS_ES,
       disqualifiers: DISQUALIFIER_LIST_ES,
       spiralCenter: SPIRAL_CENTER_ES,
@@ -60,7 +60,7 @@ export function getSortedContent(lang: Lang) {
 
   return {
     industryPresets: LAUNCHPAD_INDUSTRY_PRESETS,
-    stressQuotes: CLIENT_STRESS_QUOTES,
+    ownerQuestions: OWNER_QUESTIONS,
     operatorTracks: OPERATOR_TRACKS,
     disqualifiers: DISQUALIFIER_LIST,
     spiralCenter: SPIRAL_CENTER,

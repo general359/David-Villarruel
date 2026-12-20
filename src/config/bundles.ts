@@ -63,11 +63,11 @@ export const SORTED_BUNDLES: readonly SortedBundleSpec[] = [
     price: '$2,495',
     optionLabel: 'B2B Commercial Scaling Sprint ($2,495)',
     bricksIncluded:
-      '02. Menu · 04. Systems · 05. Pricing (QBO 5-Filter Audit) · 08. Scorecard (3-Lens Adaptive) + Horizon',
+      '02. Menu · 04. Systems · 05. Pricing · 08. Scorecard (3-Lens Adaptive) + Horizon',
     bricksIncludedEs:
-      '02. Menú · 04. Sistemas · 05. Precios (Auditoría QBO 5 Filtros) · 08. Tablero (3 Lentes) + Horizonte',
+      '02. Menú · 04. Sistemas · 05. Precios · 08. Tablero (3 Lentes) + Horizonte',
     aiPromptLine:
-      '- B2B Commercial Scaling Sprint ($2,495): 02. Menu, 04. Systems, 05. Pricing (QBO 5-Filter Audit), 08. Scorecard (3-Lens Adaptive) + Horizon',
+      '- B2B Commercial Scaling Sprint ($2,495): 02. Menu, 04. Systems, 05. Pricing, 08. Scorecard (3-Lens Adaptive) + Horizon',
   },
   {
     id: 'fractional-gm',
@@ -76,11 +76,11 @@ export const SORTED_BUNDLES: readonly SortedBundleSpec[] = [
     price: '$5,500+',
     optionLabel: 'On-Site Fractional GM Overhaul ($5,500+)',
     bricksIncluded:
-      'Decoy Anchor · Custom multi-week on-site engagement (In-Person Shadowing + Custom ERP & Leadership Rollout)',
+      'Custom multi-week on-site engagement (In-Person Shadowing + Custom ERP & Leadership Rollout)',
     bricksIncludedEs:
-      'Ancla Empresarial · Implementación presencial multi-semana (Acompañamiento en Sitio + ERP y Liderazgo)',
+      'Implementación presencial de varias semanas (Acompañamiento en Sitio + ERP y Liderazgo)',
     aiPromptLine:
-      '- On-Site Fractional GM Overhaul ($5,500+): Custom multi-week on-site engagement (Decoy Anchor)',
+      '- On-Site Fractional GM Overhaul ($5,500+): Custom multi-week on-site engagement',
     isDecoyAnchor: true,
   },
 ] as const;

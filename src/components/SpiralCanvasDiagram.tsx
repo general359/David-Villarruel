@@ -3,229 +3,113 @@ import { getSortedContent } from '../data/getSortedContent';
 import type { SpiralBlockId } from '../data/sortedContent';
 import { useLanguage } from '../lib/i18n';
 
-type SelectedZoneId = 'launchpad' | SpiralBlockId | 'horizon';
+type Zone = 'launchpad' | SpiralBlockId | 'horizon';
 
-interface RingSpec {
-  id: SpiralBlockId;
-  radius: number;
-  labelX: number;
-  labelY: number;
-  nameEn: string;
-  nameEs: string;
-  labelWidth: number;
+// Turns are measured clockwise from the right of the Launchpad.
+const stops = [
+  { id: 'identity', turn: 0.625, side: -1, row: -1,
+    en: ['Which jobs are worth taking?', 'Do you rewrite every quote for customers who only ask about price?', 'A clear offer spells out who it suits and what counts as extra.'],
+    es: ['¿Qué trabajos te convienen?', '¿Rehaces cada cotización para clientes que solo preguntan por el precio?', 'Una oferta clara indica a quién le sirve y qué se cobra aparte.'] },
+  { id: 'curate', turn: 1.875, side: 1, row: -1,
+    en: ['Where do mistakes repeat?', 'Does the crew call you to check the same details on every job?', 'A shared checklist defines what to prepare, who checks it and when the job is done.'],
+    es: ['¿Dónde se repiten los errores?', '¿Tu equipo te llama para confirmar los mismos detalles en cada trabajo?', 'Una lista común indica qué preparar, quién lo revisa y cuándo termina el trabajo.'] },
+  { id: 'cashflow', turn: 2.125, side: 1, row: 1,
+    en: ['What goes unbilled?', 'When a job runs long, do the extra hours make it onto the invoice?', 'A pricing sheet shows what the quote covers and which changes need approval.'],
+    es: ['¿Qué queda sin cobrar?', 'Cuando un trabajo se alarga, ¿las horas extra aparecen en la factura?', 'Una hoja de precios aclara qué incluye la cotización y qué cambios requieren aprobación.'] },
+  { id: 'ownership', turn: 3.375, side: -1, row: 1,
+    en: ['What do you keep per job?', 'Can you see which jobs paid off, or just what’s in the bank?', 'A weekly scorecard puts collections and job costs side by side.'],
+    es: ['¿Cuánto te queda por trabajo?', '¿Sabes qué trabajos fueron rentables o solo cuánto hay en el banco?', 'Un tablero semanal permite comparar los cobros con el costo de cada trabajo.'] },
+] as const;
+
+function point(turn: number) {
+  const angle = turn * Math.PI * 2;
+  const radius = 40 + turn * 28;
+  return [Math.cos(angle) * radius, Math.sin(angle) * radius].map(n => Number(n.toFixed(2)));
 }
 
-const BLOCK_RINGS: RingSpec[] = [
-  { id: 'identity', radius: 66, labelX: 240, labelY: 164, nameEn: 'IDENTITY', nameEs: 'IDENTIDAD', labelWidth: 96 },
-  { id: 'curate', radius: 104, labelX: 240, labelY: 126, nameEn: 'CURATE', nameEs: 'EXPERIENCIA', labelWidth: 104 },
-  { id: 'cashflow', radius: 142, labelX: 240, labelY: 88, nameEn: 'CASHFLOW', nameEs: 'FLUJO CAJA', labelWidth: 104 },
-  { id: 'ownership', radius: 180, labelX: 240, labelY: 50, nameEn: 'OWNERSHIP', nameEs: 'PROPIEDAD', labelWidth: 104 },
-];
+// Each segment is a separate hit area along the same continuous path.
+const segments = stops.map((stop, index) => {
+  const from = index ? (stop.turn + stops[index - 1].turn) / 2 : 0;
+  const to = index === stops.length - 1 ? 4.25 : (stop.turn + stops[index + 1].turn) / 2;
+  const path = Array.from({ length: 145 }, (_, i) => point(from + (to - from) * i / 144).join(','));
+  return { ...stop, path: 'M' + path.join(' L'), dot: point(stop.turn) };
+});
 
 export function SpiralCanvasDiagram() {
   const { lang } = useLanguage();
-  const isEs = lang === 'es';
-  const { spiralBlocks, spiralBricks, spiralCenter, spiralOuter } = getSortedContent(lang);
-
-  const [activeZone, setActiveZone] = useState<SelectedZoneId>('launchpad');
-
-  const selectedBlock = spiralBlocks.find((b) => b.id === activeZone);
-  const blockBricks = selectedBlock
-    ? spiralBricks.filter((brick) => brick.blockId === selectedBlock.id)
-    : [];
-
-  let captionKicker = '';
-  let captionBody = '';
-
-  if (activeZone === 'launchpad') {
-    captionKicker = `${spiralCenter.name} · ${spiralCenter.price}`;
-    captionBody = spiralCenter.summary;
-  } else if (activeZone === 'horizon') {
-    captionKicker = `${spiralOuter.name} · ${spiralOuter.zoneLabel}`;
-    captionBody = spiralOuter.summary;
-  } else if (selectedBlock) {
-    const brickNames = blockBricks.map((b) => b.title).join(' · ');
-    captionKicker = `${selectedBlock.label} — ${brickNames}`;
-    captionBody = selectedBlock.summary;
-  }
+  const es = lang === 'es';
+  const { spiralBlocks, spiralOuter } = getSortedContent(lang);
+  const [active, select] = useState<Zone>('launchpad');
+  const current = segments.find(stop => stop.id === active);
+  const [, question, outcome] = current ? current[lang] : active === 'horizon'
+    ? es
+      ? ['', '¿Las decisiones se acumulan cuando te ausentas?', 'El plan de capacidad distingue qué puedes delegar ahora y cuándo evaluar una contratación.']
+      : ['', 'Do decisions pile up when you take a day off?', 'A capacity plan separates what you can delegate now from when to consider hiring.']
+    : es
+      ? ['', '¿Tu agenda está llena y aún no sabes qué trabajos te convienen?', 'Elige un área de la espiral para ver qué vale la pena revisar.']
+      : ['', 'Booked solid but unsure which jobs are worth repeating?', 'Choose an area of the Spiral to see what to look for.'];
+  const accent = '#ad491e';
+  const ink = '#30363b';
 
   return (
-    <div className="w-full max-w-md mx-auto flex flex-col items-center">
-      {/* Pure Centered 6-Zone Inside-Out Spiral SVG */}
-      <svg
-        viewBox="0 0 480 464"
-        className="w-full max-w-[360px] sm:max-w-[390px] h-auto select-none"
-        role="img"
-        aria-label={
-          isEs
-            ? 'Espiral interactiva de 6 zonas: Launchpad, Identidad, Experiencia, Flujo de Caja, Propiedad y Horizonte'
-            : 'Interactive Inside-Out Spiral with 6 zones: Launchpad, Identity, Curate, Cashflow, Ownership, and Horizon'
-        }
-      >
-        {/* Zone 6: Outer Ring — Horizon / Horizonte */}
-        <g
-          onClick={() => setActiveZone('horizon')}
-          onMouseEnter={() => setActiveZone('horizon')}
-          className="cursor-pointer"
-          role="button"
-          tabIndex={0}
-          aria-label={isEs ? 'Ver Anillo Exterior: Horizonte' : 'Inspect Outer Ring: Horizon'}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setActiveZone('horizon');
-            }
-          }}
-        >
-          <circle
-            cx="240"
-            cy="230"
-            r="214"
-            fill={activeZone === 'horizon' ? 'rgba(200, 90, 40, 0.06)' : 'transparent'}
-            stroke={activeZone === 'horizon' ? '#C85A28' : '#2B2F36'}
-            strokeOpacity={activeZone === 'horizon' ? 1 : 0.45}
-            strokeWidth={activeZone === 'horizon' ? '2' : '1.15'}
-            strokeDasharray="6 4"
-          />
-          <rect x="184" y="434" width="112" height="19" fill="#F4F1EA" />
-          <text
-            x="240"
-            y="447"
-            textAnchor="middle"
-            fill={activeZone === 'horizon' ? '#C85A28' : '#5A606B'}
-            fontSize="10.5"
-            fontWeight="600"
-            letterSpacing="0.14em"
-            fontFamily="IBM Plex Mono, monospace"
-          >
-            {isEs ? 'HORIZONTE' : 'HORIZON'}
-          </text>
-        </g>
-
-        {/* Zones 5 down to 2 (drawn outer-to-inner so inner rings stay clickable on top) */}
-        {[...BLOCK_RINGS].reverse().map((ring) => {
-          const isSelected = activeZone === ring.id;
-          const displayName = isEs ? ring.nameEs : ring.nameEn;
-
-          return (
-            <g
-              key={ring.id}
-              onClick={() => setActiveZone(ring.id)}
-              onMouseEnter={() => setActiveZone(ring.id)}
-              className="cursor-pointer"
-              role="button"
-              tabIndex={0}
-              aria-label={isEs ? `Ver anillo ${displayName}` : `Inspect ${displayName} ring`}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setActiveZone(ring.id);
-                }
-              }}
-            >
-              <circle
-                cx="240"
-                cy="230"
-                r={ring.radius}
-                fill={isSelected ? 'rgba(200, 90, 40, 0.08)' : '#F4F1EA'}
-                stroke={isSelected ? '#C85A28' : '#2B2F36'}
-                strokeOpacity={isSelected ? 1 : 0.35}
-                strokeWidth={isSelected ? 2.2 : 1.15}
-              />
-              <rect
-                x={ring.labelX - ring.labelWidth / 2}
-                y={ring.labelY - 10}
-                width={ring.labelWidth}
-                height="18"
-                fill={isSelected ? '#2B2F36' : '#F4F1EA'}
-              />
-              <text
-                x={ring.labelX}
-                y={ring.labelY + 2.5}
-                textAnchor="middle"
-                fill={isSelected ? '#F4F1EA' : '#2B2F36'}
-                fontSize="10"
-                fontWeight="600"
-                letterSpacing="0.12em"
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                {displayName}
-              </text>
+    <div role="group" aria-label={es ? 'Espiral interactiva de Sorted Ventures' : 'Sorted Ventures interactive Spiral'} className="w-full text-center">
+      <div className="relative mx-auto w-full max-w-[420px] aspect-[420/370]">
+        <svg viewBox="-210 -180 420 370" aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible select-none" fill="none">
+          <path d="M-180 0H180 M0 -177V165" stroke="#c5bfb2" strokeDasharray="2 5" />
+          {Array.from({ length: 72 }, (_, i) => (
+            <path key={i} transform={'rotate(' + i * 5 + ')'} d={i % 3 ? 'M0 -166v3' : 'M0 -169v6'} stroke="#afa99c" />
+          ))}
+          <circle r="159" stroke={active === 'horizon' ? accent : '#817f77'} strokeWidth={active === 'horizon' ? 2.5 : 1.2} strokeDasharray="5 4" />
+          <circle r="159" stroke="transparent" strokeWidth="20" className="cursor-pointer" onClick={() => select('horizon')} />
+          {segments.map(({ id, path }) => (
+            <g key={id} className="cursor-pointer" onClick={() => select(id)}>
+              {active === id && <path d={path} stroke="#e9dac9" strokeWidth="15" strokeLinecap="round" />}
+              <path d={path} stroke={active === id ? accent : ink} strokeWidth={active === id ? 3 : 1.7} />
+              <path d={path} stroke="transparent" strokeWidth="26" />
             </g>
+          ))}
+          {segments.map(({ id, dot: [x, y], side, row }) => {
+            const leader = 'M' + x + ',' + y + ' L' + 125 * side + ',' + 108 * row + ' H' + 193 * side;
+            return (
+              <g key={id} onClick={() => select(id)} className="cursor-pointer">
+                <path d={leader} stroke="#f4f1ea" strokeWidth="6" />
+                <path d={leader} stroke={active === id ? accent : '#928779'} strokeWidth={active === id ? 2 : 1.3} />
+                <circle cx={x} cy={y} r={active === id ? 10 : 7} fill={active === id ? ink : accent} stroke="#f4f1ea" strokeWidth="3" />
+                <circle cx={x} cy={y} r="14" fill="transparent" />
+              </g>
+            );
+          })}
+        </svg>
+
+        <button type="button" onClick={() => select('launchpad')} aria-pressed={active === 'launchpad'}
+          className="absolute top-[48.65%] left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full aspect-square w-[21%] bg-slate-ink text-white flex flex-col items-center justify-center aria-pressed:bg-[#ad491e] aria-pressed:ring-1 ring-offset-2 ring-offset-bone ring-[#ad491e]">
+          <span className="font-mono text-[9px] min-[390px]:text-[11px] uppercase tracking-wide">Launchpad</span>
+          <span className="font-display font-bold text-base sm:text-xl">$195</span>
+        </button>
+        {segments.map(stop => {
+          const block = spiralBlocks.find(b => b.id === stop.id)!;
+          return (
+            <button key={stop.id} type="button" aria-pressed={active === stop.id} onClick={() => select(stop.id)}
+              className={'absolute -translate-y-1/2 min-h-11 p-1 md:p-2 md:w-44 lg:w-64 group ' +
+                (stop.row < 0 ? 'top-[19.46%] ' : 'top-[77.84%] ') +
+                (stop.side < 0 ? 'left-0 md:left-auto md:right-[96%] md:text-right' : 'right-0 md:right-auto md:left-[96%] md:text-left')}>
+              <span className="bg-bone px-1 py-1 text-sm sm:text-base font-display font-bold group-hover:underline underline-offset-4 group-aria-pressed:underline group-aria-pressed:text-[#99421c]">
+                <span className="hidden md:inline font-mono font-medium text-xs text-[#99421c]">0{block.ringNumber} / </span>
+                {block.name}
+              </span>
+              <span className="hidden md:block px-1 text-sm text-slate-muted mt-1">{stop[lang][0]}</span>
+            </button>
           );
         })}
-
-        {/* Subtle Architectural Inside-Out Spiral Curve */}
-        <path
-          d="M 240 230
-             C 240 198, 286 198, 296 230
-             C 308 272, 260 318, 214 316
-             C 154 312, 114 252, 122 192
-             C 132 118, 204 72, 284 82
-             C 374 94, 424 176, 412 268
-             C 402 346, 336 408, 256 426"
-          fill="none"
-          stroke="#2B2F36"
-          strokeOpacity="0.18"
-          strokeWidth="1.25"
-          pointerEvents="none"
-        />
-
-        {/* Zone 1: Center — Launchpad */}
-        <g
-          onClick={() => setActiveZone('launchpad')}
-          onMouseEnter={() => setActiveZone('launchpad')}
-          className="cursor-pointer"
-          role="button"
-          tabIndex={0}
-          aria-label={isEs ? 'Ver Centro: Launchpad' : 'Inspect Center: Launchpad'}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setActiveZone('launchpad');
-            }
-          }}
-        >
-          <circle
-            cx="240"
-            cy="230"
-            r="38"
-            fill={activeZone === 'launchpad' ? '#C85A28' : '#2B2F36'}
-            stroke="#F4F1EA"
-            strokeWidth="3.5"
-          />
-          <text
-            x="240"
-            y="227"
-            textAnchor="middle"
-            fill="#F4F1EA"
-            fontSize="9.5"
-            fontWeight="700"
-            letterSpacing="0.08em"
-            fontFamily="IBM Plex Mono, monospace"
-          >
-            LAUNCHPAD
-          </text>
-          <text
-            x="240"
-            y="241"
-            textAnchor="middle"
-            fill="#E8E3D8"
-            fontSize="9.5"
-            fontFamily="IBM Plex Mono, monospace"
-          >
-            $195
-          </text>
-        </g>
-      </svg>
-
-      {/* Quiet Unboxed 2-Line Caption for Hovered / Clicked Ring */}
-      <div className="min-h-[56px] mt-3 px-2 text-center flex flex-col items-center justify-center">
-        <p className="font-mono text-[11px] text-[#C85A28] tracking-wide">{captionKicker}</p>
-        <p className="text-xs sm:text-sm text-[#5A606B] leading-relaxed mt-1 max-w-md">
-          {captionBody}
-        </p>
+        <button type="button" aria-pressed={active === 'horizon'} onClick={() => select('horizon')}
+          className="absolute top-[91.6%] left-1/2 -translate-y-1/2 -translate-x-1/2 min-h-11 px-2 font-display text-sm font-bold hover:underline aria-pressed:underline underline-offset-4 aria-pressed:text-[#99421c]">
+          <span className="bg-bone px-3 py-1">{spiralOuter.name}</span>
+        </button>
       </div>
+      <p aria-live="polite" className="min-h-14 mx-auto max-w-2xl text-sm leading-relaxed text-slate-muted text-balance">
+        <strong className="block text-base text-slate-ink">{question}</strong>
+        <span className="block mt-1">{outcome}</span>
+      </p>
     </div>
   );
 }

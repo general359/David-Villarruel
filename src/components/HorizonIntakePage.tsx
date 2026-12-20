@@ -18,9 +18,9 @@ const HORIZON_CONFIG: BrickIntakeConfig = {
   titleEn: 'Horizon',
   titleEs: 'Horizonte',
   introEn:
-    'Lock in your graduation plan. Share your real workload ceiling, 12-month revenue and lifestyle goal, next hire, and peer network—we will generate your 12-Month Capacity & Hiring Trigger Roadmap, permanent Sorted Alumni VIP Partner Access summary, and 3-Referral Reciprocity Loop.',
+    'Lock in your graduation plan. Share your real workload ceiling, 12-month revenue and lifestyle goal, next hire, and peer network—we will generate your 12-Month Capacity & Hiring Trigger Roadmap, questions for specialists, and 3-Referral Reciprocity Loop.',
   introEs:
-    'Cierra tu graduación de la Espiral. Comparte tu límite real de carga semanal, meta de ingresos y estilo de vida a 12 meses, próximo rol a contratar y red de colegas—generaremos tu Hoja de Ruta de Capacidad y Contratación a 12 Meses, acceso permanente VIP de Exalumnos y Ciclo de 3 Referidos.',
+    'Cierra tu graduación de la Espiral. Comparte tu límite real de carga semanal, meta de ingresos y estilo de vida a 12 meses, próximo rol a contratar y red de colegas—generaremos tu Hoja de Ruta de Capacidad y Contratación a 12 Meses, preguntas para especialistas y Ciclo de 3 Referidos.',
   submitLabelEn: 'Lock In Horizon & Build Graduation Roadmap',
   submitLabelEs: 'Guardar Horizonte y Generar Hoja de Graduación',
   generatingLabelEn: 'Generating 12-Month Capacity Roadmap & Sorted Alumni Graduation Pack...',
@@ -32,9 +32,9 @@ const HORIZON_CONFIG: BrickIntakeConfig = {
   successHeadlineEs:
     'Espiral completa—tu Hoja de Ruta de Graduación Horizonte a 12 Meses está lista abajo.',
   successSubEn:
-    'Review your raise-rates vs. hire capacity triggers, permanent Sorted Alumni VIP partner access, and 3-referral reciprocity template—ready to print, download, or email.',
+    'Review your raise-rates vs. hire capacity triggers, questions for specialists, and 3-referral reciprocity template—ready to print, download, or email.',
   successSubEs:
-    'Revisa tus detonantes para subir tarifas vs. contratar, tu acceso permanente a aliados locales VIP de exalumnos y tu mensaje de 3 referidos—listo para imprimir, descargar o enviar.',
+    'Revisa tus detonantes para subir tarifas vs. contratar, tus preguntas para especialistas y tu mensaje de 3 referidos—listo para imprimir, descargar o enviar.',
   questions: [
     {
       field: 'q1WorkloadCeiling',

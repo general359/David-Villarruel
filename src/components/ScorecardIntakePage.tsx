@@ -146,9 +146,9 @@ const SCORECARD_CONFIG: BrickIntakeConfig = {
     titleEn: 'Continue to Horizon',
     titleEs: 'Continuar a Horizonte',
     descEn:
-      'Complete the Inside-Out Spiral with your 12-month capacity & hiring trigger roadmap, permanent Sorted Alumni VIP partner access, and peer reciprocity close.',
+      'Complete the Inside-Out Spiral with your 12-month capacity & hiring trigger roadmap, questions for specialists, and peer reciprocity close.',
     descEs:
-      'Completa la Espiral con tu hoja de ruta de capacidad y contratación a 12 meses, acceso permanente VIP de exalumnos y cierre de reciprocidad.',
+      'Completa la Espiral con tu hoja de ruta de capacidad y contratación a 12 meses, preguntas para especialistas y cierre de reciprocidad.',
     ctaEn: 'Continue to Horizon',
     ctaEs: 'Ir a Horizonte',
   },

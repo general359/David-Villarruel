@@ -1,6 +1,6 @@
 {
   "name": "Sorted Ventures",
-  "description": "Operational discipline and flat-fee operational architecture for skilled independent operators and growing trade shops.",
+  "description": "A $195 business assessment for contractors and service owners. Get a one-page plan in 1–2 business days and a 30-minute call to review what to fix first.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

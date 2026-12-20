@@ -5,7 +5,7 @@
 
 export const SITE_CONFIG = {
   brandName: 'Sorted Ventures',
-  tagline: 'Operational chaos into a lucrative roadmap.',
+  tagline: 'Find where jobs may be costing you money and what to fix first.',
   metroArea: 'Your Local Metro Area (Nationwide Remote for Sprints)',
 
   // Easy allowlist for primary admin + future co-founders/analysts

@@ -74,7 +74,7 @@ const PRICING_CONFIG: BrickIntakeConfig = {
       questionEn:
         'What are you charging right now, what gross margin (50%+) are we targeting, and what should your absolute walk-away minimum job price be?',
       questionEs:
-        '¿Cuánto cobras hoy, qué margen bruto (50%+) buscamos asegurar y cuál debe ser tu precio mínimo absoluto para aceptar un trabajo?',
+        '¿Cuánto cobras hoy, qué margen bruto (50%+) fijamos como meta y cuál debe ser tu precio mínimo absoluto para aceptar un trabajo?',
       placeholderEn:
         'e.g., Currently charging $1,100–$1,800 for weddings; want 55% gross margin and a strict $1,250 walk-away minimum so small gigs never block a Saturday.',
       placeholderEs:
@@ -103,9 +103,9 @@ const PRICING_CONFIG: BrickIntakeConfig = {
       kickerEn: 'Q5 · Deposit % & Final Balance Rules',
       kickerEs: 'P5 · Porcentaje de Anticipo y Reglas de Saldo Final',
       questionEn:
-        'What deposit % locks a date on your calendar, and when must the final balance clear so you never chase Net-30 invoices?',
+        'What deposit % locks a date on your calendar, and when must the final balance clear?',
       questionEs:
-        '¿Qué porcentaje de anticipo bloquea la fecha en tu calendario y cuándo debe liquidarse el saldo final para jamás perseguir pagos?',
+        '¿Qué porcentaje de anticipo bloquea la fecha en tu calendario y cuándo debe liquidarse el saldo final?',
       placeholderEn:
         'e.g., 50% non-refundable deposit to lock the date, remaining 50% auto-charged 7 days before event (or on-site before keys/walkaway). Card or ACH only.',
       placeholderEs:
@@ -120,9 +120,9 @@ const PRICING_CONFIG: BrickIntakeConfig = {
     titleEn: 'Continue to 06. Connecting',
     titleEs: 'Continuar a 06. Conexión',
     descEn:
-      'Now that your internal margins and quoting rules are locked, build your 15-second lead triage scripts, 4-phase consultative playbook, and zero-discount objection cards.',
+      'Use your quoting rules to draft first replies, a four-stage sales guide and answers to price objections.',
     descEs:
-      'Ahora que tu margen y cotización están firmes, construye tus respuestas de filtro en 15 segundos, manual consultivo en 4 fases y tarjetas anti-objeciones sin descuentos.',
+      'Usa tus reglas de cotización para preparar respuestas iniciales, una guía de ventas en cuatro fases y respuestas a objeciones de precio.',
     ctaEn: 'Continue to 06. Connecting',
     ctaEs: 'Ir a 06. Conexión',
   },

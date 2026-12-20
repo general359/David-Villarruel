@@ -83,8 +83,8 @@ const JOURNEY_CONFIG: BrickIntakeConfig = {
     },
     {
       field: 'q4UpdateChasing',
-      kickerEn: 'Q4 · Eliminating "Just Checking In" Phone Blow-Ups',
-      kickerEs: 'P4 · Eliminar Mensajes de "¿Cómo Vamos?"',
+      kickerEn: 'Q4 · When clients ask for an update',
+      kickerEs: 'P4 · Cuando el cliente pide noticias',
       questionEn:
         'At what point in the process do clients blow up your phone asking for updates, timing, or "are we still on for Friday?"',
       questionEs:

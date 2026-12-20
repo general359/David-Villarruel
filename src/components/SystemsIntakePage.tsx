@@ -19,9 +19,9 @@ const SYSTEMS_CONFIG: BrickIntakeConfig = {
   titleEn: '04. Systems',
   titleEs: '04. Sistemas',
   introEn:
-    'Get the exact 10/10 delivery rhythm out of your head and onto a field-ready checklist. Messy notes are welcome—we turn them into a 3-phase SOP and Day-One hire field guide.',
+    'Describe how you prepare, do the work and check the result. We turn your notes into a three-part checklist and a first-day guide for new hires.',
   introEs:
-    'Saca de tu cabeza el ritmo exacto de entrega 10/10 y pásalo a una lista lista para campo. Notas sencillas funcionan perfecto—las convertimos en una lista de 3 fases y guía Día Uno.',
+    'Describe cómo te preparas, haces el trabajo y revisas el resultado. Convertimos tus notas en una lista de tres etapas y una guía para el primer día de un nuevo empleado.',
   submitLabelEn: 'Lock In 04. Systems & Build Checklist',
   submitLabelEs: 'Guardar 04. Sistemas y Generar Lista',
   generatingLabelEn: 'Generating 3-Phase Operating Checklist & Day-One Field Guide...',
@@ -118,9 +118,9 @@ const SYSTEMS_CONFIG: BrickIntakeConfig = {
     titleEn: 'Continue to 05. Pricing',
     titleEs: 'Continuar a 05. Precios',
     descEn:
-      'Lock in your 50%+ gross margin matrix, walk-away minimum floor, and automatic complexity multipliers before turning on external sales.',
+      'Use a pricing matrix to compare your rates with your margin target and set a minimum price and adjustments for complex work.',
     descEs:
-      'Define tu matriz con 50%+ de margen bruto, piso mínimo y multiplicadores automáticos de complejidad antes de activar ventas externas.',
+      'Compara tus precios con tu meta de margen y define un precio mínimo y ajustes por complejidad.',
     ctaEn: 'Continue to 05. Pricing',
     ctaEs: 'Ir a 05. Precios',
   },
