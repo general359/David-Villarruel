@@ -31,7 +31,7 @@ export interface LaunchpadDeliverable {
   prescribedBundle: LaunchpadPrescribedBundle;
   immediateActions: string[];
   triageCallQuestions: string[];
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface PositioningValueRow {
@@ -55,7 +55,7 @@ export interface PositioningDeliverable {
   antiAvatarChecklist: PositioningRedFlagItem[];
   twoStrikeRuleSummary: string;
   politeDeclineScript: string;
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface MenuTierItem {
@@ -84,7 +84,7 @@ export interface MenuDeliverable {
   tiers: MenuTierItem[];
   bespokeDecoyAnchor: MenuBespokeDecoy;
   recurringOffer: MenuRecurringOffer;
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface SystemsPhase {
@@ -98,7 +98,7 @@ export interface SystemsDeliverable {
   phases: SystemsPhase[];
   closeoutAndReviewTrigger: string;
   dayOneHireFieldGuide: string[];
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface PricingMatrixRow {
@@ -122,7 +122,7 @@ export interface PricingDeliverable {
   corePricingMatrix: PricingMatrixRow[];
   complexityMultipliers: PricingComplexityMultiplier[];
   quickQuoteScript: string;
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface JourneyStage {
@@ -142,7 +142,7 @@ export interface JourneyDeliverable {
   documentTitle: string;
   journeyStages: JourneyStage[];
   whatToExpectMap: JourneyWhatToExpectMap;
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface ConnectingTriageScript {
@@ -168,7 +168,7 @@ export interface ConnectingDeliverable {
   triageAutoResponders: ConnectingTriageScript[];
   salesPlaybookPhases: ConnectingSalesPhase[];
   objectionCounterCards: ConnectingObjectionCard[];
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface ProtectionAuditRow {
@@ -189,7 +189,7 @@ export interface ProtectionDeliverable {
   insuranceAndContractAudit: ProtectionAuditRow[];
   vipPartnerHandoffPlan: ProtectionPartnerHandoff[];
   marketingGateReminder: string;
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface ScorecardMetricRow {
@@ -206,7 +206,7 @@ export interface ScorecardDeliverable {
   weeklyCadenceSummary: string;
   metrics: ScorecardMetricRow[];
   qboAndCpaHandoffSpec: string;
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface HorizonCapacityMilestone {
@@ -227,7 +227,7 @@ export interface HorizonDeliverable {
   capacityAndHiringRoadmap: HorizonCapacityMilestone[];
   alumniVipPartnerAccess: string[];
   referralReciprocityPrompt: HorizonReferralPrompt;
-  consultantQaFlags: string[];
+  consultantQaFlags?: string[];
 }
 
 export interface LaunchpadInputPayload {
@@ -560,18 +560,10 @@ function slugify(value: string): string {
   );
 }
 
-function buildQaSectionHtml(flags: string[], includeQaBox: boolean, isEs: boolean): string {
-  if (!includeQaBox || !flags || flags.length === 0) return '';
-  return `<section class="section qa">
-    <div class="kicker">${isEs ? 'QA Interno del Operador' : 'Internal Operator QA Flags'}</div>
-    <ul>${flags.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
-  </section>`;
-}
-
 export function buildStandaloneDeliverableHtml(
   result: GeneratedDeliverableResult,
   meta: { businessName: string; fullName: string; email?: string },
-  includeQaBox = false
+  preview = false
 ): { filename: string; html: string } {
   const isEs = result.lang === 'es';
   const dateLabel = new Date(result.generatedAt).toLocaleDateString(isEs ? 'es-US' : 'en-US', {
@@ -662,7 +654,6 @@ export function buildStandaloneDeliverableHtml(
           <ul class="clean-list">${triageHtml}</ul>
         </div>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else if (result.kind === 'positioning') {
     suffix = 'positioning-charter';
@@ -745,7 +736,6 @@ export function buildStandaloneDeliverableHtml(
           <p>"${escapeHtml(d.politeDeclineScript)}"</p>
         </div>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else if (result.kind === 'menu') {
     suffix = 'tiered-service-menu';
@@ -805,7 +795,6 @@ export function buildStandaloneDeliverableHtml(
         <div class="kicker">${isEs ? '04 · Lista de Eliminación 80/20 (Trabajos de Bajo Margen)' : '04 · 80/20 Commodity Kill List (Officially Eliminated)'}</div>
         <ul class="clean-list">${killHtml}</ul>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else if (result.kind === 'journey') {
     suffix = 'client-journey-blueprint';
@@ -869,7 +858,6 @@ export function buildStandaloneDeliverableHtml(
           </div>
         </div>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else if (result.kind === 'systems') {
     suffix = 'operating-checklist';
@@ -926,7 +914,6 @@ export function buildStandaloneDeliverableHtml(
         <div class="kicker">${isEs ? '04 · Guía de Campo Día Uno (Estándares Innegociables)' : '04 · Day-One Hire Field Guide (Non-Negotiable Rules)'}</div>
         <ul class="clean-list">${dayOneHtml}</ul>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else if (result.kind === 'pricing') {
     suffix = 'pricing-quoting-engine';
@@ -1005,7 +992,6 @@ export function buildStandaloneDeliverableHtml(
         <div class="kicker">${isEs ? 'Guion de Cotización Rápida (Tarifa Fija)' : 'Quick-Quote Flat-Rate Script'}</div>
         <p style="margin:0;">"${escapeHtml(d.quickQuoteScript)}"</p>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else if (result.kind === 'connecting') {
     suffix = 'external-sales-playbook';
@@ -1078,7 +1064,6 @@ export function buildStandaloneDeliverableHtml(
         <div class="kicker">${isEs ? '03 · Tarjetas Anti-Objeciones de Precio (Cero Descuentos)' : '03 · Price Objection Counter Cards (Zero Discounting)'}</div>
         <div class="grid-3">${objectionHtml}</div>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else if (result.kind === 'protection') {
     suffix = 'protection-partner-plan';
@@ -1158,7 +1143,6 @@ export function buildStandaloneDeliverableHtml(
         <div class="kicker">${isEs ? '04 · Regla de Activación de Marketing' : '04 · Marketing Activation Gate'}</div>
         <p class="strong" style="margin:0;">${escapeHtml(d.marketingGateReminder)}</p>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else if (result.kind === 'scorecard') {
     suffix = 'executive-scorecard';
@@ -1222,7 +1206,6 @@ export function buildStandaloneDeliverableHtml(
         <div class="kicker">${isMultiCrew ? (isEs ? '02 · Especificación QuickBooks Online y Entrega a Contador (CPA)' : '02 · QuickBooks Online & CPA Handoff Spec') : (isEs ? '02 · Rutina Ligera de Registro y Entrega a Contador' : '02 · Weekly Ledger & CPA Prep Spec')}</div>
         <p style="margin:0;font-size:13px;">${escapeHtml(d.qboAndCpaHandoffSpec)}</p>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   } else {
     suffix = 'horizon-graduation-roadmap';
@@ -1289,7 +1272,6 @@ export function buildStandaloneDeliverableHtml(
           <ul class="clean-list">${peersHtml}</ul>
         </div>
       </section>
-      ${buildQaSectionHtml(d.consultantQaFlags, includeQaBox, isEs)}
     `;
   }
 
@@ -1333,13 +1315,14 @@ export function buildStandaloneDeliverableHtml(
     .checkbox { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #C85A28; white-space: nowrap; }
     .rule { font-size: 13px; margin-top: 12px; }
     .script-box { margin-top: 12px; padding: 14px; background: #FAF8F4; border: 1px solid #2B2F36; font-size: 13px; }
-    .qa { border: 1px dashed #2B2F36; padding: 14px; background: #E8E3D8; font-size: 12px; }
+    .sheet { overflow-wrap: anywhere; }
     @media print { body { background: #fff; padding: 0; } .sheet { border: none; padding: 0; } }
     @media (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .doc-header { flex-direction: column; align-items: flex-start; } .meta { text-align: left; } }
   </style>
 </head>
 <body>
   <article class="sheet">
+    ${preview ? '<p class="kicker">' + (isEs ? 'Borrador para revisión' : 'Draft for review') + '</p>' : ''}
     ${bodyHtml}
   </article>
 </body>

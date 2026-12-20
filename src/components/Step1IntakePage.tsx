@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { focusFirstError, Practice, PracticeNotice, useReceipt, useDelivery, useDraft } from './IntakeTools';
+import { intakeIdWithCase, type ClientParams } from '../lib/intake';
+import { useContext, useMemo, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Loader2,
   Plus,
-  RefreshCw,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
@@ -14,7 +14,6 @@ import { triggerSubmissionWebhook } from '../config/siteConfig';
 import { getSortedContent } from '../data/getSortedContent';
 import {
   generateAutomatedDeliverable,
-  type GeneratedDeliverableResult,
 } from '../lib/deliverables';
 import {
   db,
@@ -28,11 +27,7 @@ import { DeliverableViewer } from './DeliverableViewer';
 import { KamonMark } from './KamonMark';
 
 interface Step1IntakePageProps {
-  initialParams: {
-    name?: string;
-    business?: string;
-    email?: string;
-  };
+  initialParams: ClientParams;
   onReturnHome: () => void;
   onContinueToMenu?: (params: { name: string; business: string; email: string }) => void;
 }
@@ -90,90 +85,21 @@ export function Step1IntakePage({
     [lang]
   );
 
-  const storageKey = useMemo(() => {
-    const emailSlug = (initialParams.email || 'default')
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '_')
-      .slice(0, 48);
-    return `${DRAFT_KEY_PREFIX}${emailSlug}`;
-  }, [initialParams.email]);
-
-  const [form, setForm] = useState<PositioningFormState>(() => {
-    const base = createInitialState(initialParams);
-    try {
-      const saved =
-        localStorage.getItem(storageKey) ||
-        localStorage.getItem(`sorted_step1_draft_v1_${storageKey.slice(DRAFT_KEY_PREFIX.length)}`);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<PositioningFormState>;
-        return {
-          ...base,
-          ...parsed,
-          fullName: parsed.fullName || base.fullName,
-          businessName: parsed.businessName || base.businessName,
-          email: parsed.email || base.email,
-          q3BuyerProfiles:
-            Array.isArray(parsed.q3BuyerProfiles) && parsed.q3BuyerProfiles.length > 0
-              ? parsed.q3BuyerProfiles.slice(0, 3)
-              : [emptyBuyer()],
-        };
-      }
-    } catch {
-      // Ignore storage read errors
-    }
-    return base;
-  });
-
-  const [savedTime, setSavedTime] = useState<string | null>(null);
-  const [draftCleared, setDraftCleared] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const alternate = useMemo(() => getSortedContent(isEs ? 'en' : 'es'), [isEs]);
+  const practice = useContext(Practice);
+  const { form, setForm, clearDraft, savedNotice } = useDraft(DRAFT_KEY_PREFIX, initialParams,
+    () => createInitialState(initialParams));
+  const [showErrors, setShowErrors] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const [deliverable, setDeliverable] = useState<GeneratedDeliverableResult | null>(null);
-  const [generatingDeliverable, setGeneratingDeliverable] = useState(false);
-  const [deliverableError, setDeliverableError] = useState<string | null>(null);
-
-  // Auto-save to localStorage whenever form changes
-  useEffect(() => {
-    if (submittedId) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(form));
-      const time = new Date().toLocaleTimeString(isEs ? 'es-US' : 'en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-      setSavedTime(time);
-      setDraftCleared(false);
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [form, storageKey, submittedId, isEs]);
-
-  const savedNotice = draftCleared
-    ? isEs
-      ? 'Borrador borrado'
-      : 'Draft cleared'
-    : savedTime
-    ? isEs
-      ? `Guardado automático · ${savedTime} (puedes cerrar y retomar luego)`
-      : `Saved automatically · ${savedTime} (safe to close & resume later)`
-    : isEs
-    ? 'Guardado automático activo en este dispositivo'
-    : 'Save & Resume Later active on this device';
+  const { submittedId, setSubmittedId, notice } = useReceipt();
+  const delivery = useDelivery();
 
   const updateField = <K extends keyof PositioningFormState>(
     key: K,
     value: PositioningFormState[K]
   ) => {
     setForm((prev) => ({ ...prev, [key]: value }));
-    if (errors[key]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    }
   };
 
   const updateBuyer = (index: number, field: keyof IdealBuyerProfile, value: string) => {
@@ -183,13 +109,6 @@ export function Step1IntakePage({
       );
       return { ...prev, q3BuyerProfiles: nextBuyers };
     });
-    if (errors[`buyer_${index}_${field}`]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[`buyer_${index}_${field}`];
-        return next;
-      });
-    }
   };
 
   const addBuyer = () => {
@@ -210,47 +129,36 @@ export function Step1IntakePage({
 
   const toggleChecklist = (
     field: 'q4PainsSelected' | 'q7AntiAvatarSelected',
-    option: string
+    option: string,
+    translated: string
   ) => {
     setForm((prev) => {
       const current = prev[field];
-      const exists = current.includes(option);
+      const exists = current.includes(option) || current.includes(translated);
       const updated = exists
-        ? current.filter((item) => item !== option)
+        ? current.filter((item) => item !== option && item !== translated)
         : current.length < 10
         ? [...current, option]
         : current;
       return { ...prev, [field]: updated };
     });
-    if (errors[field]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-    }
   };
 
   const handleClearDraft = () => {
-    try {
-      localStorage.removeItem(storageKey);
-    } catch {
-      // Ignore
-    }
-    setForm(createInitialState(initialParams));
-    setErrors({});
-    setDraftCleared(true);
+    clearDraft();
+    setShowErrors(false);
+    setSubmitError(null);
   };
 
-  const validateAll = (): boolean => {
+  const validateAll = () => {
     const next: Record<string, string> = {};
-    if (form.fullName.trim().length < 2) {
+    if (form.fullName.trim().length < 2 || form.fullName.trim().length > 120) {
       next.fullName = isEs ? 'Ingresa tu nombre completo.' : 'Enter your full name.';
     }
-    if (form.businessName.trim().length < 1) {
+    if (form.businessName.trim().length < 1 || form.businessName.trim().length > 140) {
       next.businessName = isEs ? 'Ingresa el nombre de tu negocio.' : 'Enter your business name.';
     }
-    if (!EMAIL_REGEX.test(form.email.trim())) {
+    if (!EMAIL_REGEX.test(form.email.trim()) || form.email.trim().length > 160) {
       next.email = isEs
         ? 'Usa el mismo correo de Launchpad para vincular tu expediente.'
         : 'Enter the same email used on Launchpad so we can link your file.';
@@ -310,14 +218,14 @@ export function Step1IntakePage({
         : 'Select at least one red flag or describe your nightmare client.';
     }
 
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    return next;
   };
+  const violations = validateAll();
+  const errors: Record<string, string> = showErrors ? violations : {};
+  const errorCount = Object.keys(errors).length;
 
   const runPositioningGeneration = async (snapshot: PositioningFormState, intakeId: string) => {
-    setGeneratingDeliverable(true);
-    setDeliverableError(null);
-    try {
+    await delivery.run(intakeId, snapshot, async () => {
       const result = await generateAutomatedDeliverable('positioning', lang, {
         fullName: snapshot.fullName.trim(),
         businessName: snapshot.businessName.trim(),
@@ -333,57 +241,23 @@ export function Step1IntakePage({
         q7AntiAvatarSelected: snapshot.q7AntiAvatarSelected.slice(0, 10),
         q7AntiAvatarOther: snapshot.q7AntiAvatarOther.trim(),
       });
-      setDeliverable(result);
-
-      const deliverableId = generateSafeId('deliv');
-      const delivPath = `deliverables/${deliverableId}`;
-      try {
-        await setDoc(doc(db, 'deliverables', deliverableId), {
-          submissionId: intakeId,
-          kind: 'positioning' as const,
-          lang: result.lang,
-          businessName: snapshot.businessName.trim().slice(0, 140),
-          fullName: snapshot.fullName.trim().slice(0, 120),
-          email: snapshot.email.trim().slice(0, 160),
-          deliverable: result.deliverable as unknown as Record<string, unknown>,
-          status: 'draft' as const,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (persistErr) {
-        try {
-          handleFirestoreError(persistErr, OperationType.CREATE, delivPath);
-        } catch {
-          // Non-blocking: deliverable is still displayed to the client
-        }
-      }
-    } catch (err) {
-      setDeliverableError(
-        err instanceof Error
-          ? err.message
-          : isEs
-          ? 'No pudimos generar tu Carta de Posicionamiento automática ahora mismo.'
-          : 'Could not generate your automated Positioning Charter right now.'
-      );
-    } finally {
-      setGeneratingDeliverable(false);
-    }
+      return result;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    if (!validateAll()) {
-      setSubmitError(
-        isEs
-          ? 'Revisa los campos resaltados arriba antes de guardar tus respuestas.'
-          : 'Please review the highlighted fields above before locking in your answers.'
-      );
+    if (isSubmitting || submittedId) return;
+    if (Object.keys(violations).length) {
+      setShowErrors(true);
+      focusFirstError();
       return;
     }
 
+    if (practice) return;
     setIsSubmitting(true);
-    const intakeId = generateSafeId('pos01');
+    const intakeId = intakeIdWithCase(generateSafeId('pos01'), initialParams.caseId);
     const path = `step1Intakes/${intakeId}`;
 
     const sanitizedBuyers = form.q3BuyerProfiles.slice(0, 3).map((b) => ({
@@ -413,11 +287,7 @@ export function Step1IntakePage({
 
     try {
       await setDoc(doc(db, 'step1Intakes', intakeId), payload);
-      try {
-        localStorage.removeItem(storageKey);
-      } catch {
-        // Ignore
-      }
+      clearDraft(true);
       void triggerSubmissionWebhook('positioning_01_intake', {
         intakeId,
         fullName: payload.fullName,
@@ -449,7 +319,7 @@ export function Step1IntakePage({
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <KamonMark className="w-6 h-6 text-[#2B2F36] shrink-0" />
-            <span className="font-display font-extrabold tracking-[0.05em] text-sm whitespace-nowrap">
+            <span className="hidden sm:inline font-display font-extrabold tracking-[0.05em] text-sm whitespace-nowrap">
               SORTED VENTURES
             </span>
             <span className="text-[#D4CFC4] hidden sm:inline">·</span>
@@ -462,18 +332,18 @@ export function Step1IntakePage({
             <LanguageToggle />
             <button
               type="button"
-              onClick={onReturnHome}
+              disabled={isSubmitting} onClick={onReturnHome}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A606B] hover:text-[#2B2F36] whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              {isEs ? 'Sitio Principal' : 'Main Site'}
+              {practice ? (isEs ? 'Práctica' : 'Practice') : isEs ? 'Sitio Principal' : 'Main Site'}
             </button>
           </div>
         </div>
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-6 py-10 sm:py-14">
-        {submittedId ? (
+        {notice || (submittedId ? (
           <div className="space-y-6">
             <div className="bg-[#FAF8F4] border border-[#2B2F36] p-7 sm:p-9 space-y-5 no-print">
               <div className="flex items-center gap-2 font-mono text-xs text-[#C85A28]">
@@ -485,34 +355,20 @@ export function Step1IntakePage({
                 </span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#2B2F36]">
-                {isEs
-                  ? 'Tus respuestas quedaron registradas—tu Carta de Posicionamiento está lista.'
-                  : "You're all set—your automated 01. Positioning Charter is ready below."}
+                {isEs ? 'Recibimos tus respuestas' : 'We received your answers'}
               </h1>
-              <p className="text-sm sm:text-base text-[#5A606B] leading-relaxed max-w-2xl">
-                {isEs ? (
-                  <>
-                    Generamos automáticamente tu <strong>Carta de Posicionamiento Estratégico</strong>{' '}
-                    y tu <strong>Lista de 5 Banderas Rojas Anti-Avatar</strong> para que la
-                    imprimas en PDF, la descargues o la revisemos juntos en tu llamada.
-                  </>
-                ) : (
-                  <>
-                    We automatically synthesized your <strong>Strategic Positioning Charter</strong>{' '}
-                    and <strong>5-Point Anti-Avatar Red Flag Checklist</strong> below—ready to print
-                    to PDF, download, or email directly.
-                  </>
-                )}
+              <p className="text-sm text-slate-muted">
+                {isEs ? 'Conserva la referencia para consultas o correcciones.' : 'Keep your reference for questions or corrections.'}
               </p>
               <div className="pt-3 border-t border-[#D4CFC4] flex flex-wrap items-center justify-between gap-4">
                 <p className="font-mono text-xs text-[#5A606B]">
                   {isEs
-                    ? `Vinculado a ${form.businessName} (${form.email})`
-                    : `Linked to ${form.businessName} (${form.email})`}
+                    ? `Enviado para ${form.businessName} (${form.email})`
+                    : `Submitted for ${form.businessName} (${form.email})`}
                 </p>
                 <button
                   type="button"
-                  onClick={onReturnHome}
+                  disabled={isSubmitting} onClick={onReturnHome}
                   className="px-5 py-2.5 bg-[#2B2F36] text-[#F4F1EA] text-xs font-semibold hover:bg-[#1e2126] transition-colors"
                 >
                   {isEs ? 'Volver a Sorted Ventures' : 'Return to Sorted Ventures'}
@@ -520,34 +376,11 @@ export function Step1IntakePage({
               </div>
             </div>
 
-            {generatingDeliverable && (
-              <div className="p-6 bg-[#FAF8F4] border border-[#2B2F36] flex items-center gap-3">
-                <Loader2 className="w-4 h-4 text-[#C85A28] animate-spin shrink-0" />
-                <span className="font-mono text-xs text-[#2B2F36]">
-                  {isEs
-                    ? 'Generando Carta de Posicionamiento y Lista Anti-Avatar...'
-                    : 'Generating Strategic Positioning Charter & Anti-Avatar Checklist...'}
-                </span>
-              </div>
-            )}
+            {delivery.deliveryStatus()}
 
-            {deliverableError && !generatingDeliverable && (
-              <div className="p-5 border border-[#C85A28] bg-[#C85A28]/10 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[#2B2F36]">{deliverableError}</p>
-                <button
-                  type="button"
-                  onClick={() => submittedId && void runPositioningGeneration(form, submittedId)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2B2F36] text-[#F4F1EA] font-mono text-xs hover:bg-[#1e2126]"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  {isEs ? 'Reintentar Generación' : 'Retry Generation'}
-                </button>
-              </div>
-            )}
-
-            {deliverable && !generatingDeliverable && (
+            {delivery.deliverable && (
               <DeliverableViewer
-                result={deliverable}
+                result={delivery.deliverable}
                 meta={{
                   fullName: form.fullName,
                   businessName: form.businessName,
@@ -556,7 +389,7 @@ export function Step1IntakePage({
               />
             )}
 
-            {onContinueToMenu && (
+            {!delivery.pending && onContinueToMenu && (
               <div className="no-print bg-[#2B2F36] text-[#F4F1EA] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                 <div className="space-y-1">
                   <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
@@ -591,7 +424,8 @@ export function Step1IntakePage({
             )}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-8">
+          <form noValidate onSubmit={handleSubmit} className="intake-form space-y-6">
+            <PracticeNotice />
             {/* Title Block */}
             <div className="space-y-3 border-b border-[#2B2F36] pb-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -619,8 +453,8 @@ export function Step1IntakePage({
               </h1>
               <p className="text-sm sm:text-base text-[#5A606B] leading-relaxed max-w-2xl">
                 {isEs
-                  ? 'Responde con tus propias palabras—viñetas sencillas funcionan perfecto. Tu borrador se guarda automáticamente en este dispositivo para que puedas pausar entre clientes y continuar cuando quieras.'
-                  : 'Answer in plain English—messy bullet points are completely fine. Your draft saves automatically on this device so you can pause between clients and resume anytime.'}
+                  ? 'Responde con tus propias palabras—viñetas sencillas funcionan perfecto.'
+                  : 'Answer in plain English—messy bullet points are completely fine.'}
               </p>
             </div>
 
@@ -637,10 +471,10 @@ export function Step1IntakePage({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2F36] mb-1.5">
+                  <label htmlFor="input-fullName" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
                     {isEs ? 'Nombre Completo *' : 'Full Name *'}
                   </label>
-                  <input
+                  <input id="input-fullName" aria-invalid={!!errors.fullName} aria-describedby={errors.fullName ? "fullName-error" : undefined}
                     type="text"
                     value={form.fullName}
                     onChange={(e) => updateField('fullName', e.target.value)}
@@ -649,15 +483,15 @@ export function Step1IntakePage({
                     className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
                   />
                   {errors.fullName && (
-                    <p className="text-xs text-[#C85A28] mt-1">{errors.fullName}</p>
+                    <p id="fullName-error" className="text-xs text-burnt-hover mt-1">{errors.fullName}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2F36] mb-1.5">
+                  <label htmlFor="input-businessName" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
                     {isEs ? 'Nombre del Negocio *' : 'Business Name *'}
                   </label>
-                  <input
+                  <input id="input-businessName" aria-invalid={!!errors.businessName} aria-describedby={errors.businessName ? "businessName-error" : undefined}
                     type="text"
                     value={form.businessName}
                     onChange={(e) => updateField('businessName', e.target.value)}
@@ -666,15 +500,15 @@ export function Step1IntakePage({
                     className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
                   />
                   {errors.businessName && (
-                    <p className="text-xs text-[#C85A28] mt-1">{errors.businessName}</p>
+                    <p id="businessName-error" className="text-xs text-burnt-hover mt-1">{errors.businessName}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2F36] mb-1.5">
+                  <label htmlFor="input-email" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
                     {isEs ? 'Correo (Vincula a Launchpad) *' : 'Email (Links to Launchpad) *'}
                   </label>
-                  <input
+                  <input id="input-email" aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined}
                     type="email"
                     value={form.email}
                     onChange={(e) => updateField('email', e.target.value)}
@@ -682,17 +516,17 @@ export function Step1IntakePage({
                     maxLength={160}
                     className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
                   />
-                  {errors.email && <p className="text-xs text-[#C85A28] mt-1">{errors.email}</p>}
+                  {errors.email && <p id="email-error" className="text-xs text-burnt-hover mt-1">{errors.email}</p>}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#2B2F36] mb-1.5">
+                <label htmlFor="input-oneLineSummary" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
                   {isEs
                     ? 'Descripción en 1 Frase de Qué Hace tu Negocio *'
                     : '1-Sentence Description of What You Do *'}
                 </label>
-                <input
+                <input id="input-oneLineSummary" aria-invalid={!!errors.oneLineSummary} aria-describedby={errors.oneLineSummary ? "oneLineSummary-error" : undefined}
                   type="text"
                   value={form.oneLineSummary}
                   onChange={(e) => updateField('oneLineSummary', e.target.value)}
@@ -705,7 +539,7 @@ export function Step1IntakePage({
                   className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
                 />
                 {errors.oneLineSummary && (
-                  <p className="text-xs text-[#C85A28] mt-1">{errors.oneLineSummary}</p>
+                  <p id="oneLineSummary-error" className="text-xs text-burnt-hover mt-1">{errors.oneLineSummary}</p>
                 )}
               </div>
             </section>
@@ -725,7 +559,7 @@ export function Step1IntakePage({
                   ? 'Si solo pudieras ofrecer un servicio específico por el resto de tu carrera—el que deja mayor ganancia con el menor dolor de cabeza—¿cuál es?'
                   : 'If you could only offer one specific service for the rest of your career—the one that yields the highest profit for the least headache—what is it?'}
               </label>
-              <textarea
+              <textarea aria-invalid={!!errors.q1CoreFocus} aria-describedby={errors.q1CoreFocus ? "q1CoreFocus-error" : undefined}
                 id="pos-q1"
                 rows={3}
                 value={form.q1CoreFocus}
@@ -739,7 +573,7 @@ export function Step1IntakePage({
                 className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
               />
               {errors.q1CoreFocus && (
-                <p className="text-xs text-[#C85A28]">{errors.q1CoreFocus}</p>
+                <p id="q1CoreFocus-error" className="text-xs text-[#C85A28]">{errors.q1CoreFocus}</p>
               )}
             </section>
 
@@ -756,7 +590,7 @@ export function Step1IntakePage({
                   ? '¿A qué trabajos o pedidos de bajo margen y alto desgaste estás diciendo que sí hoy solo para mantener el flujo de dinero?'
                   : 'What low-margin, high-headache jobs or requests are you currently saying yes to just to keep money coming in?'}
               </label>
-              <textarea
+              <textarea aria-invalid={!!errors.q2CommodityTrap} aria-describedby={errors.q2CommodityTrap ? "q2CommodityTrap-error" : undefined}
                 id="pos-q2"
                 rows={3}
                 value={form.q2CommodityTrap}
@@ -770,7 +604,7 @@ export function Step1IntakePage({
                 className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
               />
               {errors.q2CommodityTrap && (
-                <p className="text-xs text-[#C85A28]">{errors.q2CommodityTrap}</p>
+                <p id="q2CommodityTrap-error" className="text-xs text-[#C85A28]">{errors.q2CommodityTrap}</p>
               )}
             </section>
 
@@ -824,10 +658,10 @@ export function Step1IntakePage({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-[#2B2F36] mb-1">
+                      <label htmlFor={`buyer_${idx}_whoWritesCheck`} className="block text-xs font-medium text-[#2B2F36] mb-1">
                         {isEs ? '¿Quién firma el cheque? *' : 'Who writes the check? *'}
                       </label>
-                      <input
+                      <input id={`buyer_${idx}_whoWritesCheck`} aria-invalid={!!errors[`buyer_${idx}_whoWritesCheck`]} aria-describedby={errors[`buyer_${idx}_whoWritesCheck`] ? `buyer_${idx}_whoWritesCheck-error` : undefined}
                         type="text"
                         value={buyer.whoWritesCheck}
                         onChange={(e) => updateBuyer(idx, 'whoWritesCheck', e.target.value)}
@@ -840,20 +674,19 @@ export function Step1IntakePage({
                         className="w-full px-3.5 py-2.5 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
                       />
                       {errors[`buyer_${idx}_whoWritesCheck`] && (
-                        <p className="text-xs text-[#C85A28] mt-1">
-                          {errors[`buyer_${idx}_whoWritesCheck`]}
+                        <p id={`buyer_${idx}_whoWritesCheck-error`} className="text-xs text-[#C85A28] mt-1">{errors[`buyer_${idx}_whoWritesCheck`]}
                         </p>
                       )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-medium text-[#2B2F36] mb-1">
+                        <label htmlFor={`buyer_${idx}_trigger`} className="block text-xs font-medium text-[#2B2F36] mb-1">
                           {isEs
                             ? '¿Qué los impulsa a contratarte? *'
                             : 'What triggers them to hire you? *'}
                         </label>
-                        <textarea
+                        <textarea id={`buyer_${idx}_trigger`} aria-invalid={!!errors[`buyer_${idx}_trigger`]} aria-describedby={errors[`buyer_${idx}_trigger`] ? `buyer_${idx}_trigger-error` : undefined}
                           rows={2}
                           value={buyer.trigger}
                           onChange={(e) => updateBuyer(idx, 'trigger', e.target.value)}
@@ -866,19 +699,18 @@ export function Step1IntakePage({
                           className="w-full px-3.5 py-2 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y"
                         />
                         {errors[`buyer_${idx}_trigger`] && (
-                          <p className="text-xs text-[#C85A28] mt-1">
-                            {errors[`buyer_${idx}_trigger`]}
+                          <p id={`buyer_${idx}_trigger-error`} className="text-xs text-[#C85A28] mt-1">{errors[`buyer_${idx}_trigger`]}
                           </p>
                         )}
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-[#2B2F36] mb-1">
+                        <label htmlFor={`buyer_${idx}_whyHighProfit`} className="block text-xs font-medium text-[#2B2F36] mb-1">
                           {isEs
                             ? '¿Por qué son tu cliente más rentable y de menor estrés? *'
                             : 'Why are they your highest-profit, lowest-stress client? *'}
                         </label>
-                        <textarea
+                        <textarea id={`buyer_${idx}_whyHighProfit`} aria-invalid={!!errors[`buyer_${idx}_whyHighProfit`]} aria-describedby={errors[`buyer_${idx}_whyHighProfit`] ? `buyer_${idx}_whyHighProfit-error` : undefined}
                           rows={2}
                           value={buyer.whyHighProfit}
                           onChange={(e) => updateBuyer(idx, 'whyHighProfit', e.target.value)}
@@ -891,8 +723,7 @@ export function Step1IntakePage({
                           className="w-full px-3.5 py-2 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y"
                         />
                         {errors[`buyer_${idx}_whyHighProfit`] && (
-                          <p className="text-xs text-[#C85A28] mt-1">
-                            {errors[`buyer_${idx}_whyHighProfit`]}
+                          <p id={`buyer_${idx}_whyHighProfit-error`} className="text-xs text-[#C85A28] mt-1">{errors[`buyer_${idx}_whyHighProfit`]}
                           </p>
                         )}
                       </div>
@@ -916,13 +747,15 @@ export function Step1IntakePage({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {positioningPains.map((pain) => {
-                  const active = form.q4PainsSelected.includes(pain);
+                {positioningPains.map((pain, index) => {
+                  const translated = alternate.positioningPains[index];
+                  const active = form.q4PainsSelected.includes(pain) || form.q4PainsSelected.includes(translated);
                   return (
                     <button
                       key={pain}
                       type="button"
-                      onClick={() => toggleChecklist('q4PainsSelected', pain)}
+                      aria-pressed={active}
+                      onClick={() => toggleChecklist('q4PainsSelected', pain, translated)}
                       className={`px-3.5 py-3 text-left text-xs border flex items-center gap-2.5 transition-colors ${
                         active
                           ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
@@ -943,12 +776,12 @@ export function Step1IntakePage({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#2B2F36] mb-1">
+                <label htmlFor="input-q4PainsOther" className="block text-xs font-medium text-[#2B2F36] mb-1">
                   {isEs
                     ? 'Otros miedos específicos o malas experiencias en tu ramo (Opcional)'
                     : 'Other specific fears or industry horror stories (Optional)'}
                 </label>
-                <textarea
+                <textarea id="input-q4PainsOther" aria-invalid={!!errors.q4PainsSelected} aria-describedby={errors.q4PainsSelected ? "q4PainsSelected-error" : undefined}
                   rows={2}
                   value={form.q4PainsOther}
                   onChange={(e) => updateField('q4PainsOther', e.target.value)}
@@ -962,7 +795,7 @@ export function Step1IntakePage({
                 />
               </div>
               {errors.q4PainsSelected && (
-                <p className="text-xs text-[#C85A28]">{errors.q4PainsSelected}</p>
+                <p id="q4PainsSelected-error" className="text-xs text-[#C85A28]">{errors.q4PainsSelected}</p>
               )}
             </section>
 
@@ -981,7 +814,7 @@ export function Step1IntakePage({
                   ? 'Si el trabajo sale 10 de 10, ¿qué resultado, sensación o alivio concreto hace que este cliente hable maravillas de ti con sus amigos?'
                   : 'If the job goes 10 out of 10, what specific outcome, feeling, or relief makes this client brag about you to their friends?'}
               </label>
-              <textarea
+              <textarea aria-invalid={!!errors.q5DreamState} aria-describedby={errors.q5DreamState ? "q5DreamState-error" : undefined}
                 id="pos-q5"
                 rows={3}
                 value={form.q5DreamState}
@@ -995,7 +828,7 @@ export function Step1IntakePage({
                 className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
               />
               {errors.q5DreamState && (
-                <p className="text-xs text-[#C85A28]">{errors.q5DreamState}</p>
+                <p id="q5DreamState-error" className="text-xs text-[#C85A28]">{errors.q5DreamState}</p>
               )}
             </section>
 
@@ -1014,7 +847,7 @@ export function Step1IntakePage({
                   ? '¿En qué estándar recortan calidad tus competidores en tu zona que tú convertirás en tu sello innegociable?'
                   : 'What standard do competitors in your area cut corners on that you will make your non-negotiable signature?'}
               </label>
-              <textarea
+              <textarea aria-invalid={!!errors.q6SignatureStandard} aria-describedby={errors.q6SignatureStandard ? "q6SignatureStandard-error" : undefined}
                 id="pos-q6"
                 rows={3}
                 value={form.q6SignatureStandard}
@@ -1028,7 +861,7 @@ export function Step1IntakePage({
                 className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
               />
               {errors.q6SignatureStandard && (
-                <p className="text-xs text-[#C85A28]">{errors.q6SignatureStandard}</p>
+                <p id="q6SignatureStandard-error" className="text-xs text-[#C85A28]">{errors.q6SignatureStandard}</p>
               )}
             </section>
 
@@ -1048,13 +881,15 @@ export function Step1IntakePage({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {positioningAntiAvatarFlags.map((flag) => {
-                  const active = form.q7AntiAvatarSelected.includes(flag);
+                {positioningAntiAvatarFlags.map((flag, index) => {
+                  const translated = alternate.positioningAntiAvatarFlags[index];
+                  const active = form.q7AntiAvatarSelected.includes(flag) || form.q7AntiAvatarSelected.includes(translated);
                   return (
                     <button
                       key={flag}
                       type="button"
-                      onClick={() => toggleChecklist('q7AntiAvatarSelected', flag)}
+                      aria-pressed={active}
+                      onClick={() => toggleChecklist('q7AntiAvatarSelected', flag, translated)}
                       className={`px-3.5 py-3 text-left text-xs border flex items-center gap-2.5 transition-colors ${
                         active
                           ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
@@ -1075,12 +910,12 @@ export function Step1IntakePage({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#2B2F36] mb-1">
+                <label htmlFor="input-q7AntiAvatarOther" className="block text-xs font-medium text-[#2B2F36] mb-1">
                   {isEs
                     ? 'Otras señales de alerta específicas de tu negocio (Opcional)'
                     : 'Any other nightmare client red flags (Optional)'}
                 </label>
-                <textarea
+                <textarea id="input-q7AntiAvatarOther" aria-invalid={!!errors.q7AntiAvatarSelected} aria-describedby={errors.q7AntiAvatarSelected ? "q7AntiAvatarSelected-error" : undefined}
                   rows={2}
                   value={form.q7AntiAvatarOther}
                   onChange={(e) => updateField('q7AntiAvatarOther', e.target.value)}
@@ -1094,10 +929,15 @@ export function Step1IntakePage({
                 />
               </div>
               {errors.q7AntiAvatarSelected && (
-                <p className="text-xs text-[#C85A28]">{errors.q7AntiAvatarSelected}</p>
+                <p id="q7AntiAvatarSelected-error" className="text-xs text-[#C85A28]">{errors.q7AntiAvatarSelected}</p>
               )}
             </section>
 
+            {errorCount > 0 && (
+              <p role="alert" className="text-sm text-burnt-hover">
+                {isEs ? `Revisa los campos marcados (${errorCount}).` : `Please check the highlighted fields (${errorCount}).`}
+              </p>
+            )}
             {submitError && (
               <div className="p-4 border border-[#C85A28] bg-[#C85A28]/10 text-sm text-[#2B2F36]">
                 {submitError}
@@ -1106,10 +946,13 @@ export function Step1IntakePage({
 
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <span className="font-mono text-xs text-[#5A606B]">{savedNotice}</span>
-              <button
+              {practice ? <button className="px-4 py-3 text-sm bg-slate-ink text-white" type="submit">
+                {Object.keys(violations).length ? (isEs ? 'Revisar respuestas' : 'Check answers') :
+                  (isEs ? 'Todo listo · Solo práctica' : 'Complete · Practice only')}
+              </button> : <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex items-center justify-center gap-2 px-7 py-4 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="intake-submit inline-flex items-center justify-center gap-2 px-7 py-4 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 <span>
                   {isSubmitting
@@ -1121,10 +964,10 @@ export function Step1IntakePage({
                     : 'Submit 01. Positioning'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </button>}
             </div>
           </form>
-        )}
+        ))}
       </main>
     </div>
   );

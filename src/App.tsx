@@ -1,3 +1,5 @@
+import { Practice } from './components/IntakeTools';
+import { caseRef, draftIdentity, type ClientParams as BrickParams } from './lib/intake';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -29,7 +31,7 @@ import { SystemsIntakePage } from './components/SystemsIntakePage';
 
 type PublicPage = 'home' | 'spiral' | 'who-we-serve' | 'pricing' | 'about' | 'partners';
 
-type BrickParams = { name?: string; business?: string; email?: string };
+
 
 type AppRoute =
   | { kind: 'public'; page: PublicPage; openLaunchpad?: boolean }
@@ -75,10 +77,16 @@ function parseHashRoute(): AppRoute {
 
   const parseBrickParams = (): BrickParams => {
     const search = queryString ? new URLSearchParams(queryString) : null;
+    const practice = search?.get('practice') === '1';
+    const state = window.history.state;
+    const contact = !practice && state?.handoff === rawHash ? state.contact : undefined;
     return {
-      name: search?.get('name') || undefined,
-      business: search?.get('business') || undefined,
-      email: search?.get('email') || undefined,
+      practice,
+      caseId: caseRef(search?.get('case')),
+      ...contact,
+      name: contact?.name || search?.get('name') || undefined,
+      business: contact?.business || search?.get('business') || undefined,
+      email: contact?.email || search?.get('email') || undefined,
     };
   };
 
@@ -163,9 +171,9 @@ export default function App() {
     const onHashChange = () => {
       const next = parseHashRoute();
       setRoute(next);
-      if (next.kind === 'public' && next.openLaunchpad) {
-        setLaunchpadOpen(true);
-      }
+      setLaunchpadOpen(next.kind === 'public' && !!next.openLaunchpad);
+      setPartnerOpen(false);
+      setLaunchpadContext(undefined);
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
     window.addEventListener('hashchange', onHashChange);
@@ -251,14 +259,15 @@ export default function App() {
     params: BrickParams
   ) => {
     setLaunchpadOpen(false);
-    const search = new URLSearchParams();
-    if (params.name) search.set('name', params.name);
-    if (params.business) search.set('business', params.business);
-    if (params.email) search.set('email', params.email);
-    if (lang === 'es') search.set('lang', 'es');
-    const qs = search.toString();
-    window.location.hash = qs ? `${kind}?${qs}` : kind;
-    setRoute({ kind, params });
+    const practice = route.kind === 'test' || ('params' in route && route.params.practice);
+    const caseId = params.caseId || ('params' in route ? route.params.caseId : undefined);
+    const search = new URLSearchParams({ lang });
+    if (practice) search.set('practice', '1');
+    else if (caseId) search.set('case', caseId);
+    const hash = '#' + kind + '?' + search;
+    // Keep the same-tab handoff out of copied URLs. Practice data stays in memory.
+    window.history.pushState(practice ? null : { handoff: hash, contact: params }, '', hash);
+    setRoute({ kind, params: { ...params, caseId, practice } });
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
@@ -288,11 +297,11 @@ export default function App() {
 
   if (route.kind === 'test') {
     return (
-      <>
+      <Practice.Provider value={true}>
         <OwnerTestSandbox
           onReturnHome={() => navigateToPage('home')}
           onOpenAdmin={openAdminView}
-          onOpenLaunchpadModal={() => openLaunchpad('Owner Free Test')}
+          onOpenLaunchpadModal={() => setLaunchpadOpen(true)}
           onOpenPositioningPage={openPositioningWithParams}
           onOpenMenuPage={openMenuWithParams}
           onOpenJourneyPage={openJourneyWithParams}
@@ -311,95 +320,104 @@ export default function App() {
           onContinueToPositioning={openPositioningWithParams}
         />
         <PartnerApplicationModal isOpen={partnerOpen} onClose={() => setPartnerOpen(false)} />
-      </>
+      </Practice.Provider>
     );
   }
 
+  const practice = 'params' in route && !!route.params.practice;
+  const exitIntake = practice ? openTestSandbox : () => navigateToPage('home');
+  const intake = (page: React.ReactNode) => (
+    <Practice.Provider value={practice}
+      key={'params' in route ? route.kind + draftIdentity(route.params) : route.kind}>
+      {page}
+    </Practice.Provider>
+  );
+
   if (route.kind === 'positioning') {
-    return (
+    return intake(
       <Step1IntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
         onContinueToMenu={openMenuWithParams}
       />
     );
   }
 
   if (route.kind === 'menu') {
-    return (
+    return intake(
       <MenuIntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
         onContinueToJourney={openJourneyWithParams}
       />
     );
   }
 
   if (route.kind === 'journey') {
-    return (
+    return intake(
       <JourneyIntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
         onContinueToSystems={openSystemsWithParams}
       />
     );
   }
 
   if (route.kind === 'systems') {
-    return (
+    return intake(
       <SystemsIntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
         onContinueToPricing={openPricingWithParams}
       />
     );
   }
 
   if (route.kind === 'pricing-engine') {
-    return (
+    return intake(
       <PricingIntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
         onContinueToConnecting={openConnectingWithParams}
       />
     );
   }
 
   if (route.kind === 'connecting') {
-    return (
+    return intake(
       <ConnectingIntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
         onContinueToProtection={openProtectionWithParams}
       />
     );
   }
 
   if (route.kind === 'protection') {
-    return (
+    return intake(
       <ProtectionIntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
         onContinueToScorecard={openScorecardWithParams}
       />
     );
   }
 
   if (route.kind === 'scorecard') {
-    return (
+    return intake(
       <ScorecardIntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
         onContinueToHorizon={openHorizonWithParams}
       />
     );
   }
 
   if (route.kind === 'horizon') {
-    return (
+    return intake(
       <HorizonIntakePage
         initialParams={route.params}
-        onReturnHome={() => navigateToPage('home')}
+        onReturnHome={exitIntake}
       />
     );
   }

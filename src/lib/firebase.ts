@@ -1,3 +1,4 @@
+import { clientLink } from './intake';
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, Timestamp } from 'firebase/firestore';
@@ -710,6 +711,7 @@ function buildPreFilledBrickUrl(
     | 'scorecard'
     | 'horizon',
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -717,19 +719,12 @@ function buildPreFilledBrickUrl(
   lang: 'en' | 'es' = 'en'
 ): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const params = new URLSearchParams({
-    name: lead.fullName,
-    business: lead.businessName,
-    email: lead.email,
-  });
-  if (lang === 'es') {
-    params.set('lang', 'es');
-  }
-  return `${origin}/#${hashRoute}?${params.toString()}`;
+  return clientLink(origin, hashRoute, lead.id, lang);
 }
 
 export function buildPreFilledPositioningUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -741,6 +736,7 @@ export function buildPreFilledPositioningUrl(
 
 export function buildPreFilledMenuUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -752,6 +748,7 @@ export function buildPreFilledMenuUrl(
 
 export function buildPreFilledJourneyUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -763,6 +760,7 @@ export function buildPreFilledJourneyUrl(
 
 export function buildPreFilledSystemsUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -774,6 +772,7 @@ export function buildPreFilledSystemsUrl(
 
 export function buildPreFilledPricingUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -785,6 +784,7 @@ export function buildPreFilledPricingUrl(
 
 export function buildPreFilledConnectingUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -796,6 +796,7 @@ export function buildPreFilledConnectingUrl(
 
 export function buildPreFilledProtectionUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -807,6 +808,7 @@ export function buildPreFilledProtectionUrl(
 
 export function buildPreFilledScorecardUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;
@@ -818,6 +820,7 @@ export function buildPreFilledScorecardUrl(
 
 export function buildPreFilledHorizonUrl(
   lead: {
+    id: string;
     fullName: string;
     businessName: string;
     email: string;

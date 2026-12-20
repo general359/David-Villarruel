@@ -45,11 +45,12 @@ export async function triggerSubmissionWebhook(
     | 'partner_application'
     | 'invoice_requested',
   payload: Record<string, unknown>
-): Promise<void> {
+): Promise<boolean> {
   const url = SITE_CONFIG.notificationWebhookUrl;
-  if (!url) return;
+  if (!url) return false;
   try {
-    await fetch(url, {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(12000),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -58,7 +59,8 @@ export async function triggerSubmissionWebhook(
         data: payload,
       }),
     });
+    return response.ok;
   } catch {
-    // Non-blocking alert: never interrupt client submission UX if webhook fails
+    return false;
   }
 }

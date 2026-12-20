@@ -87,3 +87,48 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep the worksheet easy to scan and the focused answer clear of the header. */
+.intake-form section {
+  border-color: var(--color-hairline);
+  border-radius: 0.5rem;
+}
+.intake-form section:focus-within {
+  border-color: var(--color-burnt-hover);
+  box-shadow: 0 0 0 1px var(--color-burnt-hover);
+}
+.intake-form :is(input, textarea) {
+  scroll-margin-top: 6rem;
+  border-radius: 0.25rem;
+  font-size: 1rem;
+}
+.intake-form :is(input, textarea):focus-visible {
+  outline: 2px solid var(--color-burnt-hover);
+  outline-offset: 2px;
+}
+.intake-form [aria-invalid="true"] {
+  border-color: var(--color-burnt-hover);
+}
+.intake-form .intake-submit {
+  background: var(--color-burnt-hover);
+  border-radius: 0.25rem;
+  white-space: normal;
+}
+.intake-form .intake-submit:hover {
+  background: #903714;
+}
+.intake-form progress {
+  appearance: none;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--color-linen);
+}
+.intake-form progress::-webkit-progress-bar { background: var(--color-linen); }
+.intake-form progress::-webkit-progress-value { background: var(--color-burnt-hover); }
+.print-brief-surface, main { overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  main:has(.intake-form) { padding: 1.25rem 1rem 2rem; }
+  .intake-form section { padding: 1.125rem; }
+  .intake-form .intake-submit { width: 100%; }
+  [role="dialog"] :is(input, textarea, select) { font-size: 1rem; }
+}

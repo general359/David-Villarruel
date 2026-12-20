@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { focusFirstError, Practice, PracticeNotice, useReceipt, useDelivery } from './IntakeTools';
+import { useContext, useEffect, useRef, useMemo, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   ArrowLeft,
@@ -7,8 +8,6 @@ import {
   Check,
   CreditCard,
   ExternalLink,
-  Loader2,
-  RefreshCw,
   X,
 } from 'lucide-react';
 import { SITE_CONFIG, triggerSubmissionWebhook } from '../config/siteConfig';
@@ -16,7 +15,6 @@ import { getSortedContent } from '../data/getSortedContent';
 import type { LaunchpadIndustryPreset } from '../data/sortedContent';
 import {
   generateAutomatedDeliverable,
-  type GeneratedDeliverableResult,
 } from '../lib/deliverables';
 import {
   db,
@@ -127,6 +125,37 @@ const INITIAL_STATE: FormState = {
   q8Goal: '',
 };
 
+function InvoiceRequest({ form, submissionId }: { form: FormState; submissionId: string }) {
+  const es = useLanguage().lang === 'es';
+  const [state, setState] = useState<'idle' | 'pending' | 'accepted' | 'unknown'>('idle');
+  async function request() {
+    if (state !== 'idle') return;
+    setState('pending');
+    const accepted = await triggerSubmissionWebhook('invoice_requested', {
+      submissionId, fullName: form.fullName.trim(), businessName: form.businessName.trim(),
+      email: form.email.trim(), phone: form.phone.trim(),
+    });
+    setState(accepted ? 'accepted' : 'unknown');
+  }
+  if (state === 'accepted') return <p role="status" className="text-sm">
+    {es ? 'Solicitud recibida. El pago sigue pendiente.' : 'Invoice request received. Payment is still pending.'}
+  </p>;
+  if (SITE_CONFIG.notificationWebhookUrl && state !== 'unknown') return (
+    <button type="button" onClick={request} disabled={state === 'pending'} className="bg-slate-ink text-paper p-3 text-sm">
+      {state === 'pending' ? (es ? 'Enviando…' : 'Requesting…') : (es ? 'Solicitar factura de $195' : 'Request $195 invoice')}
+    </button>
+  );
+  return <>
+    {state === 'unknown' && <p role="alert" className="text-sm">
+      {es ? 'No pudimos confirmar la solicitud. Consulta con el equipo.' : 'We couldn’t confirm your request. Check with the team.'}
+    </p>}
+    <a className="text-sm underline font-semibold text-burnt-hover"
+      href={`mailto:${SITE_CONFIG.contactEmail}?subject=${encodeURIComponent((es ? 'Solicitud de factura ' : 'Invoice request ') + submissionId)}`}>
+      {es ? 'Consultar por correo sobre la factura de $195' : 'Ask about the $195 invoice in your email app'}
+    </a>
+  </>;
+}
+
 export function Step0DiagnosticModal({
   isOpen,
   onClose,
@@ -139,19 +168,21 @@ export function Step0DiagnosticModal({
 
   const [part, setPart] = useState<1 | 2 | 3>(1);
   const [form, setForm] = useState<FormState>(INITIAL_STATE);
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [showErrors, setShowErrors] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const [invoiceRequested, setInvoiceRequested] = useState(false);
-  const [deliverable, setDeliverable] = useState<GeneratedDeliverableResult | null>(null);
-  const [generatingDeliverable, setGeneratingDeliverable] = useState(false);
-  const [deliverableError, setDeliverableError] = useState<string | null>(null);
+  const { submittedId, setSubmittedId, notice } = useReceipt();
+  const practice = useContext(Practice);
+  const scrollBody = useRef<HTMLDivElement>(null);
+  const delivery = useDelivery();
+  useEffect(() => {
+    if (isOpen) scrollBody.current?.scrollTo(0, 0);
+  }, [part, submittedId, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !isSubmitting) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     document.body.style.overflow = 'hidden';
@@ -159,7 +190,7 @@ export function Step0DiagnosticModal({
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = '';
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, isSubmitting]);
 
   const partQuestions = useMemo(
     () => launchpadQuestions.filter((q) => q.part === part),
@@ -170,13 +201,6 @@ export function Step0DiagnosticModal({
 
   const updateField = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-    }
   };
 
   const handlePresetChange = (presetId: LaunchpadIndustryPreset) => {
@@ -189,7 +213,7 @@ export function Step0DiagnosticModal({
     }));
   };
 
-  const validatePart = (targetPart: 1 | 2 | 3): boolean => {
+  const validatePart = (targetPart: 1 | 2 | 3) => {
     const nextErrors: Partial<Record<keyof FormState, string>> = {};
 
     if (targetPart === 1) {
@@ -234,21 +258,21 @@ export function Step0DiagnosticModal({
       }
     }
 
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    return nextErrors;
   };
-
+  const errors = showErrors ? validatePart(part) : {};
   const handleNext = () => {
-    if (validatePart(part)) {
-      setPart((prev) => (prev === 1 ? 2 : 3));
+    if (Object.keys(validatePart(part)).length) {
+      setShowErrors(true);
+      focusFirstError();
+      return;
     }
+    setShowErrors(false);
+    setPart(prev => prev === 1 ? 2 : 3);
   };
 
   const runDeliverableGeneration = async (snapshotForm: FormState, submissionId: string) => {
-    setGeneratingDeliverable(true);
-    setDeliverableError(null);
-    try {
-      const result = await generateAutomatedDeliverable('launchpad', lang, {
+    await delivery.run(submissionId, snapshotForm, () => generateAutomatedDeliverable('launchpad', lang, {
         fullName: snapshotForm.fullName.trim(),
         businessName: snapshotForm.businessName.trim(),
         industry: snapshotForm.industry.trim(),
@@ -265,48 +289,20 @@ export function Step0DiagnosticModal({
         q6ToolsAndWork: snapshotForm.q6ToolsAndWork.trim(),
         q7HelpAndMoney: snapshotForm.q7HelpAndMoney.trim(),
         q8Goal: snapshotForm.q8Goal.trim(),
-      });
-      setDeliverable(result);
-
-      const deliverableId = generateSafeId('deliv');
-      const delivPath = `deliverables/${deliverableId}`;
-      try {
-        await setDoc(doc(db, 'deliverables', deliverableId), {
-          submissionId,
-          kind: 'launchpad' as const,
-          lang: result.lang,
-          businessName: snapshotForm.businessName.trim().slice(0, 140),
-          fullName: snapshotForm.fullName.trim().slice(0, 120),
-          email: snapshotForm.email.trim().slice(0, 160),
-          deliverable: result.deliverable as unknown as Record<string, unknown>,
-          status: 'draft' as const,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (persistErr) {
-        try {
-          handleFirestoreError(persistErr, OperationType.CREATE, delivPath);
-        } catch {
-          // Non-blocking: deliverable is still rendered for the client
-        }
-      }
-    } catch (err) {
-      setDeliverableError(
-        err instanceof Error
-          ? err.message
-          : isEs
-          ? 'No pudimos generar la Hoja de Ruta automática ahora mismo.'
-          : 'Could not generate the automated Roadmap right now.'
-      );
-    } finally {
-      setGeneratingDeliverable(false);
-    }
+      }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    if (!validatePart(3)) return;
+    if (isSubmitting || submittedId) return;
+    if (part !== 3) return handleNext();
+    if (practice) return;
+    if (Object.keys(validatePart(3)).length) {
+      setShowErrors(true);
+      focusFirstError();
+      return;
+    }
 
     setIsSubmitting(true);
     const submissionId = generateSafeId('diag');
@@ -364,18 +360,15 @@ export function Step0DiagnosticModal({
 
   const handleResetAndClose = () => {
     setSubmittedId(null);
-    setInvoiceRequested(false);
-    setDeliverable(null);
-    setDeliverableError(null);
-    setGeneratingDeliverable(false);
+    delivery.resetDelivery();
     setPart(1);
     setForm(INITIAL_STATE);
-    setErrors({});
+    setShowErrors(false);
     setSubmitError(null);
     onClose();
   };
 
-  const progressPercent = submittedId ? 100 : part === 1 ? 33 : part === 2 ? 66 : 100;
+  const progressPercent = (submittedId || notice) ? 100 : part === 1 ? 33 : part === 2 ? 66 : 100;
   const selectedWindowObj = CALL_WINDOWS.find((w) => w.value === form.preferredCallWindow);
   const selectedWindowDisplay = selectedWindowObj
     ? isEs
@@ -392,7 +385,7 @@ export function Step0DiagnosticModal({
     >
       <div className="bg-[#F4F1EA] border border-[#2B2F36] w-full max-w-3xl max-h-full sm:max-h-[92vh] flex flex-col overflow-hidden">
         {/* Top Modal Header */}
-        <div className="px-6 py-4 bg-[#FAF8F4] border-b border-[#D4CFC4] flex items-center justify-between gap-4 shrink-0">
+        <div className="px-3 sm:px-6 py-4 bg-[#FAF8F4] border-b border-[#D4CFC4] flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <KamonMark className="w-6 h-6 text-[#2B2F36] shrink-0" />
             <div className="min-w-0">
@@ -405,7 +398,7 @@ export function Step0DiagnosticModal({
                 id="launchpad-modal-title"
                 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#2B2F36] truncate"
               >
-                {submittedId
+                {submittedId || notice
                   ? isEs
                     ? 'Diagnóstico Launchpad Recibido'
                     : 'Launchpad Snapshot Received'
@@ -419,7 +412,7 @@ export function Step0DiagnosticModal({
             <LanguageToggle />
             <button
               type="button"
-              onClick={submittedId ? handleResetAndClose : onClose}
+              disabled={isSubmitting} onClick={submittedId ? handleResetAndClose : onClose}
               className="w-10 h-10 flex items-center justify-center border border-[#D4CFC4] text-[#2B2F36] hover:border-[#2B2F36] transition-colors shrink-0"
               aria-label={isEs ? 'Cerrar cuestionario Launchpad' : 'Close Launchpad questionnaire'}
             >
@@ -460,7 +453,7 @@ export function Step0DiagnosticModal({
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          {!submittedId && (
+          {!submittedId && !notice && (
             <p className="text-xs text-[#5A606B] mt-2">
               {isEs
                 ? 'Responde con tus propias palabras—cero tecnicismos necesarios.'
@@ -475,8 +468,9 @@ export function Step0DiagnosticModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          {submittedId ? (
+        <div ref={scrollBody} className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
+          <PracticeNotice />
+          {notice || (submittedId ? (
             <div className="space-y-6">
               <div className="bg-[#FAF8F4] border border-[#2B2F36] p-6 space-y-5">
                 <div className="flex items-center gap-2 text-[#C85A28] font-mono text-xs">
@@ -489,66 +483,20 @@ export function Step0DiagnosticModal({
                 </div>
                 <div>
                   <h3 className="font-display text-xl font-bold text-[#2B2F36] mb-2">
-                    {isEs
-                      ? 'Tus Respuestas Están Listas — Tu Hoja de Ruta Automatizada'
-                      : 'Your Snapshot Is In — Your Automated Launchpad Roadmap'}
+                    {isEs ? 'Tu diagnóstico está registrado' : 'Your diagnostic is on file'}
                   </h3>
-                  <p className="text-sm text-[#5A606B] leading-relaxed">
-                    {isEs ? (
-                      <>
-                        Gracias, <strong className="text-[#2B2F36]">{form.fullName}</strong>.
-                        Estamos generando tu Hoja de Ruta Diagnóstica para{' '}
-                        <strong className="text-[#2B2F36]">{form.businessName}</strong> directamente
-                        desde tus 8 respuestas.
-                      </>
-                    ) : (
-                      <>
-                        Thank you, <strong className="text-[#2B2F36]">{form.fullName}</strong>. We
-                        are synthesizing your 1-Page Spiral Diagnostic Roadmap for{' '}
-                        <strong className="text-[#2B2F36]">{form.businessName}</strong> directly
-                        from your 8 answers.
-                      </>
-                    )}
+                  <p className="text-sm text-slate-muted">
+                    {isEs ? 'Guarda la referencia para consultar o corregir tus respuestas.' : 'Keep the reference above if you need to ask a question or correct an answer.'}
                   </p>
                 </div>
-
-                {/* Live Automated Launchpad Deliverable */}
-                {generatingDeliverable && (
-                  <div className="p-6 bg-[#F4F1EA] border border-[#D4CFC4] flex items-center gap-3 text-sm text-[#2B2F36]">
-                    <Loader2 className="w-4 h-4 text-[#C85A28] animate-spin shrink-0" />
-                    <span className="font-mono text-xs">
-                      {isEs
-                        ? 'Construyendo tu Hoja de Ruta Launchpad de 1 página...'
-                        : 'Synthesizing your finished 1-Page Launchpad Roadmap...'}
-                    </span>
-                  </div>
-                )}
-
-                {deliverableError && !generatingDeliverable && (
-                  <div className="p-4 border border-[#C85A28] bg-[#C85A28]/10 flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs text-[#2B2F36]">{deliverableError}</p>
-                    <button
-                      type="button"
-                      onClick={() => submittedId && void runDeliverableGeneration(form, submittedId)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2B2F36] text-[#F4F1EA] font-mono text-xs hover:bg-[#1e2126]"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      {isEs ? 'Reintentar' : 'Retry Generation'}
-                    </button>
-                  </div>
-                )}
-
-                {deliverable && !generatingDeliverable && (
+                {delivery.deliveryStatus()}
+                {delivery.deliverable && (
                   <div className="space-y-4">
                     <DeliverableViewer
-                      result={deliverable}
-                      meta={{
-                        fullName: form.fullName,
-                        businessName: form.businessName,
-                        email: form.email,
-                      }}
+                      result={delivery.deliverable}
+                      meta={{ fullName: form.fullName, businessName: form.businessName, email: form.email }}
                     />
-                    {onContinueToPositioning && (
+                    {!delivery.pending && onContinueToPositioning && (
                       <div className="p-4 bg-[#E8E3D8] border border-[#2B2F36] flex flex-wrap items-center justify-between gap-3 no-print">
                         <span className="text-xs text-[#2B2F36]">
                           {isEs
@@ -559,6 +507,7 @@ export function Step0DiagnosticModal({
                           type="button"
                           onClick={() => {
                             const params = {
+                              caseId: submittedId,
                               name: form.fullName.trim(),
                               business: form.businessName.trim(),
                               email: form.email.trim(),
@@ -606,31 +555,7 @@ export function Step0DiagnosticModal({
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!invoiceRequested && submittedId) {
-                            void triggerSubmissionWebhook('invoice_requested', {
-                              submissionId: submittedId,
-                              fullName: form.fullName.trim(),
-                              businessName: form.businessName.trim(),
-                              email: form.email.trim(),
-                              phone: form.phone.trim(),
-                            });
-                          }
-                          setInvoiceRequested(true);
-                        }}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#C85A28] text-[#FAF8F4] text-xs font-semibold hover:bg-[#AF4C1F] transition-colors"
-                      >
-                        <CreditCard className="w-3.5 h-3.5" />
-                        {invoiceRequested
-                          ? isEs
-                            ? 'Factura Directa Enviada a tu Correo'
-                            : 'Direct Invoice Queued to Email'
-                          : isEs
-                          ? 'Enviar Factura de $195 a mi Correo'
-                          : 'Send $195 Invoice to Email'}
-                      </button>
+                      <InvoiceRequest form={form} submissionId={submittedId} />
                     )}
                   </div>
 
@@ -670,55 +595,21 @@ export function Step0DiagnosticModal({
                     ) : (
                       <div className="px-3.5 py-2.5 bg-[#FAF8F4] border border-[#D4CFC4] text-xs font-mono text-[#2B2F36]">
                         {isEs
-                          ? `Enviando 2 horarios por texto a ${form.phone}`
-                          : `Texting 2 slots to ${form.phone}`}
+                          ? `Tu horario está registrado. La cita aún no está confirmada. Escríbenos a ${SITE_CONFIG.contactEmail}.`
+                          : `Preference saved. No appointment is booked yet. Contact ${SITE_CONFIG.contactEmail} to schedule.`}
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* Clear What Happens Next List */}
-                <ol className="space-y-2.5 text-xs text-[#5A606B] border-t border-[#D4CFC4] pt-4 leading-relaxed">
-                  {isEs ? (
-                    <>
-                      <li>
-                        <strong className="text-[#2B2F36]">Entrega en 1–2 Días Hábiles:</strong>{' '}
-                        Mapeamos tus 8 respuestas en Identidad, Experiencia, Flujo de Caja y
-                        Propiedad antes de la llamada para no desperdiciar un solo minuto.
-                      </li>
-                      <li>
-                        <strong className="text-[#2B2F36]">Receta Clara:</strong> Sales de la
-                        llamada con tu Hoja de Ruta Diagnóstica de 1 página, tus 1–2 fugas de Zona
-                        Roja y opciones exactas de paquete—sin presión ni igualas mensuales.
-                      </li>
-                      <li>
-                        <strong className="text-[#2B2F36]">Detalles de Confirmación:</strong>{' '}
-                        Enviaremos una copia de los siguientes pasos a {form.email}.
-                      </li>
-                    </>
-                  ) : (
-                    <>
-                      <li>
-                        <strong className="text-[#2B2F36]">1–2 Business Day Turnaround:</strong> We
-                        map your 8 answers across Identity, Curate, Cashflow, and Ownership before
-                        our call so zero minutes are wasted.
-                      </li>
-                      <li>
-                        <strong className="text-[#2B2F36]">Clean Prescription:</strong> You leave
-                        the call with your 1-Page Spiral Diagnostic Roadmap, your 1–2 Red-Zone
-                        leaks, and exact bundle options—zero pressure, zero hourly retainers.
-                      </li>
-                      <li>
-                        <strong className="text-[#2B2F36]">Confirmation Details:</strong> A copy of
-                        next steps will be sent to {form.email}.
-                      </li>
-                    </>
-                  )}
-                </ol>
+                <p className="border-t border-hairline pt-4 text-sm">
+                  {isEs ? 'El envío del cuestionario no confirma el pago ni la cita. La revisión prepara tu hoja de ruta y prioridades en 1–2 días hábiles.'
+                    : 'Submitting answers does not confirm payment or book a call. Allow 1–2 business days for the roadmap review and priorities.'}
+                </p>
               </div>
             </div>
           ) : (
-            <form id="launchpad-intake-form" onSubmit={handleSubmit} className="space-y-6">
+            <form noValidate id="launchpad-intake-form" onSubmit={handleSubmit} className="space-y-6">
               {part === 1 && (
                 <div className="space-y-5 pb-6 border-b border-[#D4CFC4]">
                   <div>
@@ -745,7 +636,7 @@ export function Step0DiagnosticModal({
                           key={preset.id}
                           type="button"
                           onClick={() => handlePresetChange(preset.id)}
-                          className={`px-2.5 py-1.5 text-[11px] font-mono border transition-colors whitespace-nowrap ${
+                          className={`px-2.5 py-1.5 text-[11px] font-mono border transition-colors sm:whitespace-nowrap ${
                             form.industryPreset === preset.id
                               ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
                               : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
@@ -766,7 +657,7 @@ export function Step0DiagnosticModal({
                         {isEs ? 'Nombre Completo *' : 'Full Name *'}
                       </label>
                       <input
-                        id="lp-fullName"
+                        id="lp-fullName" aria-invalid={!!errors.fullName} aria-describedby={errors.fullName ? "lp-fullName-error" : undefined}
                         type="text"
                         value={form.fullName}
                         onChange={(e) => updateField('fullName', e.target.value)}
@@ -775,7 +666,7 @@ export function Step0DiagnosticModal({
                         className="w-full px-3.5 py-2.5 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm text-[#2B2F36] outline-none"
                       />
                       {errors.fullName && (
-                        <p className="text-xs text-[#C85A28] mt-1">{errors.fullName}</p>
+                        <p id="lp-fullName-error" className="text-sm text-burnt-hover mt-1">{errors.fullName}</p>
                       )}
                     </div>
 
@@ -787,7 +678,7 @@ export function Step0DiagnosticModal({
                         {isEs ? 'Nombre del Negocio *' : 'Business Name *'}
                       </label>
                       <input
-                        id="lp-businessName"
+                        id="lp-businessName" aria-invalid={!!errors.businessName} aria-describedby={errors.businessName ? "lp-businessName-error" : undefined}
                         type="text"
                         value={form.businessName}
                         onChange={(e) => updateField('businessName', e.target.value)}
@@ -796,7 +687,7 @@ export function Step0DiagnosticModal({
                         className="w-full px-3.5 py-2.5 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm text-[#2B2F36] outline-none"
                       />
                       {errors.businessName && (
-                        <p className="text-xs text-[#C85A28] mt-1">{errors.businessName}</p>
+                        <p id="lp-businessName-error" className="text-sm text-burnt-hover mt-1">{errors.businessName}</p>
                       )}
                     </div>
 
@@ -808,7 +699,7 @@ export function Step0DiagnosticModal({
                         {isEs ? 'Industria / Tipo de Servicio *' : 'Industry / Service Type *'}
                       </label>
                       <input
-                        id="lp-industry"
+                        id="lp-industry" aria-invalid={!!errors.industry} aria-describedby={errors.industry ? "lp-industry-error" : undefined}
                         type="text"
                         value={form.industry}
                         onChange={(e) => updateField('industry', e.target.value)}
@@ -821,7 +712,7 @@ export function Step0DiagnosticModal({
                         className="w-full px-3.5 py-2.5 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm text-[#2B2F36] outline-none"
                       />
                       {errors.industry && (
-                        <p className="text-xs text-[#C85A28] mt-1">{errors.industry}</p>
+                        <p id="lp-industry-error" className="text-sm text-burnt-hover mt-1">{errors.industry}</p>
                       )}
                     </div>
 
@@ -835,7 +726,7 @@ export function Step0DiagnosticModal({
                             key={tier.value}
                             type="button"
                             onClick={() => updateField('revenueTier', tier.value)}
-                            className={`px-2 py-2.5 text-xs font-mono border transition-colors whitespace-nowrap truncate ${
+                            className={`px-2 py-2.5 text-xs font-mono border transition-colors sm:whitespace-nowrap truncate ${
                               form.revenueTier === tier.value
                                 ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
                                 : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
@@ -857,7 +748,7 @@ export function Step0DiagnosticModal({
                             key={size.value}
                             type="button"
                             onClick={() => updateField('teamSize', size.value)}
-                            className={`px-2 py-2.5 text-xs font-mono border transition-colors whitespace-nowrap truncate ${
+                            className={`px-2 py-2.5 text-xs font-mono border transition-colors sm:whitespace-nowrap truncate ${
                               form.teamSize === size.value
                                 ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
                                 : 'bg-[#FAF8F4] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
@@ -897,7 +788,7 @@ export function Step0DiagnosticModal({
                         {isEs ? 'Correo Electrónico *' : 'Email Address *'}
                       </label>
                       <input
-                        id="lp-email"
+                        id="lp-email" aria-invalid={!!errors.email} aria-describedby={errors.email ? "lp-email-error" : undefined}
                         type="email"
                         value={form.email}
                         onChange={(e) => updateField('email', e.target.value)}
@@ -906,7 +797,7 @@ export function Step0DiagnosticModal({
                         className="w-full px-3.5 py-2.5 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm text-[#2B2F36] outline-none"
                       />
                       {errors.email && (
-                        <p className="text-xs text-[#C85A28] mt-1">{errors.email}</p>
+                        <p id="lp-email-error" className="text-sm text-burnt-hover mt-1">{errors.email}</p>
                       )}
                     </div>
 
@@ -918,7 +809,7 @@ export function Step0DiagnosticModal({
                         {isEs ? 'Teléfono / Mensajes de Texto *' : 'Phone / Text Number *'}
                       </label>
                       <input
-                        id="lp-phone"
+                        id="lp-phone" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "lp-phone-error" : undefined}
                         type="tel"
                         value={form.phone}
                         onChange={(e) => updateField('phone', e.target.value)}
@@ -927,7 +818,7 @@ export function Step0DiagnosticModal({
                         className="w-full px-3.5 py-2.5 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm text-[#2B2F36] outline-none"
                       />
                       {errors.phone && (
-                        <p className="text-xs text-[#C85A28] mt-1">{errors.phone}</p>
+                        <p id="lp-phone-error" className="text-sm text-burnt-hover mt-1">{errors.phone}</p>
                       )}
                     </div>
 
@@ -983,7 +874,7 @@ export function Step0DiagnosticModal({
                       </label>
                       <p className="text-xs text-[#5A606B] leading-relaxed mb-3">{q.prompt}</p>
                       <textarea
-                        id={`lp-${q.key}`}
+                        id={`lp-${q.key}`} aria-invalid={!!errors[q.key]} aria-describedby={errors[q.key] ? `lp-${q.key}-error` : undefined}
                         rows={3}
                         value={form[q.key]}
                         onChange={(e) => updateField(q.key, e.target.value)}
@@ -992,7 +883,7 @@ export function Step0DiagnosticModal({
                         className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm text-[#2B2F36] outline-none resize-y leading-relaxed"
                       />
                       {errors[q.key] && (
-                        <p className="text-xs text-[#C85A28] mt-1.5">{errors[q.key]}</p>
+                        <p id={`lp-${q.key}-error`} className="text-sm text-burnt-hover mt-1.5">{errors[q.key]}</p>
                       )}
                     </div>
                   );
@@ -1011,8 +902,8 @@ export function Step0DiagnosticModal({
                   </label>
                   <p className="text-xs text-[#5A606B] mb-3">
                     {isEs
-                      ? 'Te enviaremos un enlace de agenda o dos horarios exactos por texto dentro de esta ventana.'
-                      : 'We will send a booking link or text you two exact times inside this window.'}
+                      ? 'Usaremos tu horario preferido para coordinar. La cita requiere confirmación.'
+                      : 'Your preferred time helps us plan. A booking still needs confirmation.'}
                   </p>
                   <select
                     id="lp-window"
@@ -1035,12 +926,12 @@ export function Step0DiagnosticModal({
                 </div>
               )}
             </form>
-          )}
+          ))}
         </div>
 
         {/* Sticky Footer Controls */}
-        <div className="px-6 py-4 bg-[#FAF8F4] border-t border-[#D4CFC4] flex items-center justify-between gap-4 shrink-0">
-          {submittedId ? (
+        <div className="px-3 sm:px-6 py-4 bg-[#FAF8F4] border-t border-[#D4CFC4] flex items-center justify-between gap-4 shrink-0">
+          {submittedId || notice ? (
             <>
               <span className="font-mono text-xs text-[#5A606B]">
                 {isEs
@@ -1049,8 +940,8 @@ export function Step0DiagnosticModal({
               </span>
               <button
                 type="button"
-                onClick={handleResetAndClose}
-                className="px-5 py-2.5 bg-[#2B2F36] text-[#F4F1EA] text-sm font-medium hover:bg-[#1e2126] transition-colors whitespace-nowrap"
+                onClick={notice ? onClose : handleResetAndClose}
+                className="px-5 py-2.5 bg-[#2B2F36] text-[#F4F1EA] text-sm font-medium hover:bg-[#1e2126] transition-colors sm:whitespace-nowrap"
               >
                 {isEs ? 'Volver a Sorted Ventures' : 'Return to Sorted Ventures'}
               </button>
@@ -1061,8 +952,8 @@ export function Step0DiagnosticModal({
                 {part > 1 ? (
                   <button
                     type="button"
-                    onClick={() => setPart((prev) => (prev === 3 ? 2 : 1))}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#2B2F36] text-sm font-medium text-[#2B2F36] hover:bg-[#E8E3D8] transition-colors whitespace-nowrap"
+                    disabled={isSubmitting} onClick={() => { setShowErrors(false); setPart(prev => prev === 3 ? 2 : 1); }}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#2B2F36] text-sm font-medium text-[#2B2F36] hover:bg-[#E8E3D8] transition-colors sm:whitespace-nowrap"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     {isEs ? 'Atrás' : 'Back'}
@@ -1080,17 +971,21 @@ export function Step0DiagnosticModal({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] transition-colors sm:whitespace-nowrap"
                 >
                   {isEs ? `Continuar a Parte ${part + 1}` : `Continue to Part ${part + 1}`}
                   <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : practice ? (
+                <button type="button" onClick={handleResetAndClose} className="bg-slate-ink text-white px-4 py-3">
+                  {isEs ? 'Terminar práctica' : 'Finish practice'}
                 </button>
               ) : (
                 <button
                   type="submit"
                   form="launchpad-intake-form"
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] disabled:opacity-60 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] disabled:opacity-60 transition-colors sm:whitespace-nowrap"
                 >
                   {isSubmitting
                     ? isEs

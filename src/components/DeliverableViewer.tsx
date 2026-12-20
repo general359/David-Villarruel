@@ -14,16 +14,20 @@ interface DeliverableViewerProps {
     fullName: string;
     email?: string;
   };
-  defaultShowQa?: boolean;
+  operator?: boolean;
 }
 
 export function DeliverableViewer({
   result,
   meta,
-  defaultShowQa = false,
+  operator = false,
 }: DeliverableViewerProps) {
   const isEs = result.lang === 'es';
-  const [showQa, setShowQa] = useState(defaultShowQa);
+  const [showQa, setShowQa] = useState(operator);
+  const flags = result.deliverable.consultantQaFlags;
+  const reviewChecks = flags?.length ? flags : isEs
+    ? ['Confirma las cifras y los supuestos con el cliente.', 'Verifica el responsable y el siguiente paso antes de entregar.']
+    : ['Verify figures and assumptions against the intake.', 'Confirm an owner and next step before release.'];
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   const emailPkg = buildClientDeliveryEmail(result, meta);
@@ -37,7 +41,7 @@ export function DeliverableViewer({
   );
 
   const handleDownloadHtml = () => {
-    const { filename, html } = buildStandaloneDeliverableHtml(result, meta, showQa);
+    const { filename, html } = buildStandaloneDeliverableHtml(result, meta, !operator);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -80,6 +84,7 @@ export function DeliverableViewer({
             {isEs ? 'Descargar Hoja' : 'Download Sheet'}
           </button>
 
+          {operator && <>
           <button
             type="button"
             onClick={() => void handleCopyEmail()}
@@ -106,9 +111,10 @@ export function DeliverableViewer({
             <Mail className="w-3.5 h-3.5" />
             {isEs ? 'Enviar por Correo' : 'Email Customer'}
           </a>
+          </>}
         </div>
 
-        <button
+        {operator && <button
           type="button"
           onClick={() => setShowQa((prev) => !prev)}
           className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#5A606B] hover:text-[#2B2F36] whitespace-nowrap"
@@ -121,11 +127,12 @@ export function DeliverableViewer({
             : isEs
             ? 'Mostrar QA Operador'
             : 'Show Operator QA'}
-        </button>
+        </button>}
       </div>
 
       {/* Printable 1-Page Architectural Operational Asset */}
       <article className="print-brief-surface bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-8 space-y-6 text-left">
+        {!operator && <p className="text-xs font-mono uppercase text-burnt-hover">{isEs ? 'Borrador para revisión' : 'Draft for review'}</p>}
         {/* Document Header */}
         <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b-2 border-[#2B2F36]">
           <div className="space-y-1.5">
@@ -1262,15 +1269,15 @@ export function DeliverableViewer({
         )}
 
         {/* Optional Internal Consultant QA Box */}
-        {showQa && result.deliverable.consultantQaFlags.length > 0 && (
-          <section className="p-4 bg-[#E8E3D8] border border-dashed border-[#2B2F36] space-y-2">
+        {operator && showQa && (
+          <section className="no-print p-4 bg-[#E8E3D8] border border-dashed border-[#2B2F36] space-y-2">
             <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
               {isEs
                 ? 'Caja de QA Interno (Solo Operador Sorted Ventures)'
                 : 'Internal Consultant QA Box (Operator Review Before Handoff)'}
             </p>
             <ul className="space-y-1.5 text-xs text-[#2B2F36] leading-relaxed">
-              {result.deliverable.consultantQaFlags.map((flag, idx) => (
+              {reviewChecks.map((flag, idx) => (
                 <li key={idx} className="flex gap-2">
                   <span className="font-mono text-[#C85A28] shrink-0">!</span>
                   <span>{flag}</span>

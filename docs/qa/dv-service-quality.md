@@ -1,0 +1,27 @@
+# DV service quality · local implementation review
+
+2026-12-20 UTC · main based on 2f20a883288c3a18f85f64e996a20f4c7867b6de · http://localhost:3000/
+
+**Astra Review passed the local code and proof.** The full connected service journey remains incomplete. This report updates the [baseline](dv-intake.md) and [control inventory](dv-controls.md). The earlier failure is preserved as a record of what was reproduced.
+
+## Customer experience
+
+| Stage | Before | Local result and proof |
+|---|---|---|
+| Open a form | Switching links could carry the previous customer's answers into another draft | Two distinct Scorecard links in the same tab stayed separate. Reload kept B blank. Back restored A with its marker and Multi-Crew mode. Legacy Positioning redirect kept Spanish. |
+| Resume work | Punctuation and long addresses could share a draft key | Keys include case and full supplied identity. Old addressed drafts must match the supplied owner. Unaddressed links use tab and history entry storage. Anonymous legacy defaults are deliberately left untouched and never auto-opened. |
+| Find the right case | First matching email or business name was used | New links carry a Launchpad reference and language. The same-tab handoff retains contact details through browser history. A copied link asks for contact details. The reference travels in the intake document ID so no rules migration is required. Console matching checks the reference, email and business name. Legacy, missing or mismatched references require manual verification. The reference grants no access. |
+| Answer the questions | No count, missing labels and overlapping mobile header | Five-question forms show progress and guidance on estimates and private information. All five new modules plus Positioning fit at 320 px in Spanish with zero unlabelled text controls. The 375 px Scorecard header no longer collides. Desktop checked at 1280 px. |
+| Correct a mistake | Errors stayed in English and focus stayed at the bottom | First invalid field received focus. Eight Scorecard and 13 Positioning errors had descriptions and translated summaries. Clear removed the Scorecard summary. Positioning choices retain their selection across languages. |
+| Practice | Public shortcuts opened forms connected to live services | The practice hub offers a local answer review and isolated forms. No AI generation or database toggle. Browser verified notices, practice URL, validation and discarded edits. An isolated React test counted zero service calls and zero stored drafts on Scorecard and Launchpad practice submits. |
+| Submit and recover | The form could announce completion before generation succeeded | Receipt, generation, preview, save and failure have separate states. A reload of the same history entry shows the receipt and support path, without restoring the generated output or triggering another save. Generation retries do not repeat the intake. A failed draft save reuses the preview and destination ID. Tested with isolated callbacks and component remounts. |
+| Review output | Customer viewer included internal review controls | Schema-based response filtering excludes internal flags and extra properties. Customer downloads and print views label the draft. QA and delivery email controls are for operators. Existing internal flags remain available in the operator view. New results use a review checklist there. |
+| Act on advice | Some practical next steps were implicit | Prompt instructions distinguish estimates from facts and request an owner, next action and observable outcome. Horizon gives an explicit review task. Real output quality still requires a configured provider. |
+| Pay and schedule | Missing integrations could look like successful actions | Checkout and calendar links still work when configured. The invoice webhook must acknowledge a request before the UI reports receipt. Unconfirmed or unavailable requests have a manual email path. Time preferences are distinct from booked appointments. Provider behavior was not tested. |
+
+## Evidence and limits
+
+- Run `npm run test:intake` for eight focused tests. The isolated React test uses jsdom and counts operations without saving app records. Run `npm run lint`, `npm run build` and `git diff --check`. All passed. Vite reports a large client bundle and a future native configuration loader warning about __dirname.
+- Local health passed. An incomplete Spanish Scorecard request returned HTTP 400 with Spanish guidance before contacting a provider. No sample app records, payments, appointments, external communications or remote writes were made during verification.
+- Astra reviewed the plan, then requested more local proof. After the browser replay and isolated tests, the independent reviewer passed scoped code fingerprint `c4da600150715918496f56d22ff802c5912942d70086125214956cda0ab1b6ee`. Browser evidence predates the final invoice fallback, receipt guard, bilingual checklist and test refinements. Those received code review and the final automated checks.
+- No Git push, deployment, Google AI Studio update, or hosted acceptance. Verify a continuous journey with an isolated database, authorized operator, Gemini credentials and test billing and booking endpoints before relying on delivery. Verify the configured contact mailbox before routing customers to it. The local app's ordinary forms still target the configured Firebase project. Use /#test for practice.

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Practice, PracticeNotice } from './IntakeTools';
+import { useContext, useEffect, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { Check, X } from 'lucide-react';
 import { triggerSubmissionWebhook } from '../config/siteConfig';
@@ -66,10 +67,12 @@ export function PartnerApplicationModal({ isOpen, onClose }: PartnerApplicationM
     };
   }, [isOpen, onClose]);
 
+  const practice = useContext(Practice);
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (practice || isSubmitting) return;
     setError(null);
 
     if (fullName.trim().length < 2) {
@@ -214,6 +217,7 @@ export function PartnerApplicationModal({ isOpen, onClose }: PartnerApplicationM
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              <PracticeNotice />
               <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-4 space-y-1.5">
                 <p className="font-mono text-[11px] uppercase text-[#C85A28]">
                   {isEs ? 'Estándares de Selección de Aliados' : 'Partner Vetting Standards'}
@@ -343,7 +347,7 @@ export function PartnerApplicationModal({ isOpen, onClose }: PartnerApplicationM
                 >
                   {isEs ? 'Cancelar' : 'Cancel'}
                 </button>
-                <button
+                {!practice && <button
                   type="submit"
                   disabled={isSubmitting}
                   className="px-5 py-2.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] disabled:opacity-60 transition-colors"
@@ -355,7 +359,7 @@ export function PartnerApplicationModal({ isOpen, onClose }: PartnerApplicationM
                     : isEs
                     ? 'Enviar Solicitud de Aliado'
                     : 'Submit Partner Application'}
-                </button>
+                </button>}
               </div>
             </form>
           )}

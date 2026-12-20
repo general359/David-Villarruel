@@ -1,34 +1,21 @@
 import { useMemo, useState } from 'react';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   ArrowLeft,
-  ArrowRight,
-  Check,
-  Database,
-  Loader2,
-  Play,
   Plus,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
 import { getSortedContent } from '../data/getSortedContent';
 import {
-  generateAutomatedDeliverable,
-  type GeneratedDeliverableResult,
   type LaunchpadInputPayload,
   type PositioningInputPayload,
 } from '../lib/deliverables';
 import {
-  db,
-  generateSafeId,
-  handleFirestoreError,
-  OperationType,
   type IdealBuyerProfile,
   type RevenueTier,
   type TeamSize,
 } from '../lib/firebase';
 import { LanguageToggle, useLanguage } from '../lib/i18n';
-import { DeliverableViewer } from './DeliverableViewer';
 import { KamonMark } from './KamonMark';
 
 interface OwnerTestSandboxProps {
@@ -502,7 +489,6 @@ export function OwnerTestSandbox({
   const content = useMemo(() => getSortedContent(lang), [lang]);
 
   const [activeTool, setActiveTool] = useState<'launchpad' | 'positioning'>('launchpad');
-  const [saveToDb, setSaveToDb] = useState(false);
 
   const [lpForm, setLpForm] = useState<
     LaunchpadInputPayload & { revenueTier: RevenueTier; teamSize: TeamSize }
@@ -512,22 +498,13 @@ export function OwnerTestSandbox({
     isEs ? SAMPLE_PERSONAS[0].positioningEs : SAMPLE_PERSONAS[0].positioningEn
   );
 
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [savedDocId, setSavedDocId] = useState<string | null>(null);
-  const [generatedResult, setGeneratedResult] = useState<GeneratedDeliverableResult | null>(null);
 
   const loadPersona = (persona: SamplePersona) => {
     setLpForm(isEs ? persona.launchpadEs : persona.launchpadEn);
     setPosForm(isEs ? persona.positioningEs : persona.positioningEn);
-    setError(null);
-    setSavedDocId(null);
   };
 
   const clearCurrentForm = () => {
-    setError(null);
-    setSavedDocId(null);
-    setGeneratedResult(null);
     if (activeTool === 'launchpad') {
       setLpForm({
         fullName: '',
@@ -587,196 +564,11 @@ export function OwnerTestSandbox({
     });
   };
 
-  const handleRunAutomatedDeliverable = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSavedDocId(null);
-    setIsGenerating(true);
-
-    try {
-      if (activeTool === 'launchpad') {
-        if (!lpForm.fullName.trim() || !lpForm.businessName.trim() || !lpForm.q1WhoPays.trim()) {
-          throw new Error(
-            isEs
-              ? 'Completa al menos tu nombre, negocio y las preguntas principales (o carga un ejemplo arriba).'
-              : 'Enter your name, business name, and questionnaire answers (or click a sample persona above).'
-          );
-        }
-
-        let createdSubId: string | null = null;
-        const ensureMin = (val: string | undefined, min: number, fallback: string, max: number) => {
-          const trimmed = (val || '').trim();
-          return (trimmed.length >= min ? trimmed : fallback).slice(0, max);
-        };
-        const lpEmailRaw = (lpForm.email || '').trim();
-        const safeLpEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lpEmailRaw)
-          ? lpEmailRaw.slice(0, 160)
-          : 'owner-test@sortedventures.local';
-
-        if (saveToDb) {
-          const submissionId = generateSafeId('diag');
-          const path = `diagnosticSubmissions/${submissionId}`;
-          try {
-            await setDoc(doc(db, 'diagnosticSubmissions', submissionId), {
-              fullName: ensureMin(lpForm.fullName, 2, 'Test Operator', 120),
-              businessName: ensureMin(lpForm.businessName, 1, 'Sorted Ventures Test', 140),
-              industry: ensureMin(lpForm.industry, 2, 'Independent Service', 120),
-              revenueTier: lpForm.revenueTier,
-              teamSize: lpForm.teamSize,
-              webOrSocial: (lpForm.webOrSocial || '').trim().slice(0, 200),
-              referralSource: 'Search / Direct',
-              email: safeLpEmail,
-              phone: ensureMin(lpForm.phone, 7, '555-000-0000', 40),
-              preferredCallWindow: 'Flexible — Text Me Options',
-              q1WhoPays: ensureMin(lpForm.q1WhoPays, 5, 'Local clients booking service.', 2000),
-              q2WhyPickYou: ensureMin(lpForm.q2WhyPickYou, 5, 'Craft quality and reliability.', 2000),
-              q3FindAndBook: ensureMin(lpForm.q3FindAndBook, 5, 'Referrals and social media.', 2000),
-              q4Communication: ensureMin(lpForm.q4Communication, 5, 'Text and email updates.', 2000),
-              q5HowPaid: ensureMin(lpForm.q5HowPaid, 5, 'Direct invoicing and card.', 2000),
-              q6ToolsAndWork: ensureMin(lpForm.q6ToolsAndWork, 5, 'Field gear and admin tracking.', 2000),
-              q7HelpAndMoney: ensureMin(lpForm.q7HelpAndMoney, 5, 'Solo or small helper crew.', 2000),
-              q8Goal: ensureMin(lpForm.q8Goal, 5, 'Higher margin and structured systems.', 2000),
-              status: 'New' as const,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-            createdSubId = submissionId;
-            setSavedDocId(submissionId);
-          } catch (fsErr) {
-            handleFirestoreError(fsErr, OperationType.CREATE, path);
-          }
-        }
-
-        const res = await generateAutomatedDeliverable('launchpad', lang, lpForm);
-        setGeneratedResult(res);
-
-        if (saveToDb && createdSubId) {
-          const deliverableId = generateSafeId('deliv');
-          try {
-            await setDoc(doc(db, 'deliverables', deliverableId), {
-              submissionId: createdSubId,
-              kind: 'launchpad' as const,
-              lang: res.lang,
-              businessName: ensureMin(lpForm.businessName, 1, 'Sorted Ventures Test', 140),
-              fullName: ensureMin(lpForm.fullName, 2, 'Test Operator', 120),
-              email: safeLpEmail,
-              deliverable: res.deliverable as unknown as Record<string, unknown>,
-              status: 'draft' as const,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          } catch (delivErr) {
-            try {
-              handleFirestoreError(delivErr, OperationType.CREATE, `deliverables/${deliverableId}`);
-            } catch {
-              // Non-blocking
-            }
-          }
-        }
-      } else {
-        if (!posForm.fullName.trim() || !posForm.businessName.trim() || !posForm.q1CoreFocus.trim()) {
-          throw new Error(
-            isEs
-              ? 'Completa nombre, negocio y tu enfoque principal (o carga un ejemplo arriba).'
-              : 'Enter your name, business name, and core focus (or click a sample persona above).'
-          );
-        }
-
-        let createdIntakeId: string | null = null;
-        const ensureMin = (val: string | undefined, min: number, fallback: string, max: number) => {
-          const trimmed = (val || '').trim();
-          return (trimmed.length >= min ? trimmed : fallback).slice(0, max);
-        };
-        const posEmailRaw = (posForm.email || '').trim();
-        const safePosEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(posEmailRaw)
-          ? posEmailRaw.slice(0, 160)
-          : 'owner-test@sortedventures.local';
-
-        if (saveToDb) {
-          const intakeId = generateSafeId('pos01');
-          const path = `step1Intakes/${intakeId}`;
-          const rawBuyers =
-            posForm.q3BuyerProfiles.length > 0
-              ? posForm.q3BuyerProfiles.slice(0, 3)
-              : [{ whoWritesCheck: '', trigger: '', whyHighProfit: '' }];
-          const safeBuyers = rawBuyers.map((b) => ({
-            whoWritesCheck: ensureMin(b.whoWritesCheck, 2, 'Ideal local buyer', 300),
-            trigger: ensureMin(b.trigger, 2, 'Immediate service need', 500),
-            whyHighProfit: ensureMin(b.whyHighProfit, 2, 'Values quality over cheap price', 500),
-          }));
-
-          try {
-            await setDoc(doc(db, 'step1Intakes', intakeId), {
-              fullName: ensureMin(posForm.fullName, 2, 'Test Operator', 120),
-              businessName: ensureMin(posForm.businessName, 1, 'Sorted Ventures Test', 140),
-              email: safePosEmail,
-              oneLineSummary: ensureMin(posForm.oneLineSummary, 5, 'Independent specialist service', 300),
-              q1CoreFocus: ensureMin(posForm.q1CoreFocus, 5, 'Core high-margin specialist service', 2000),
-              q2CommodityTrap: ensureMin(posForm.q2CommodityTrap, 5, 'Low-margin small jobs', 2000),
-              q3BuyerProfiles: safeBuyers,
-              q4PainsSelected: posForm.q4PainsSelected.slice(0, 10),
-              q4PainsOther: (posForm.q4PainsOther || '').trim().slice(0, 1000),
-              q5DreamState: ensureMin(posForm.q5DreamState, 5, 'Stress-free turnkey execution', 2000),
-              q6SignatureStandard: ensureMin(posForm.q6SignatureStandard, 5, 'Written quality standard', 2000),
-              q7AntiAvatarSelected: posForm.q7AntiAvatarSelected.slice(0, 10),
-              q7AntiAvatarOther: (posForm.q7AntiAvatarOther || '').trim().slice(0, 1000),
-              status: 'New' as const,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-            createdIntakeId = intakeId;
-            setSavedDocId(intakeId);
-          } catch (fsErr) {
-            handleFirestoreError(fsErr, OperationType.CREATE, path);
-          }
-        }
-
-        const res = await generateAutomatedDeliverable('positioning', lang, posForm);
-        setGeneratedResult(res);
-
-        if (saveToDb && createdIntakeId) {
-          const deliverableId = generateSafeId('deliv');
-          try {
-            await setDoc(doc(db, 'deliverables', deliverableId), {
-              submissionId: createdIntakeId,
-              kind: 'positioning' as const,
-              lang: res.lang,
-              businessName: ensureMin(posForm.businessName, 1, 'Sorted Ventures Test', 140),
-              fullName: ensureMin(posForm.fullName, 2, 'Test Operator', 120),
-              email: safePosEmail,
-              deliverable: res.deliverable as unknown as Record<string, unknown>,
-              status: 'draft' as const,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          } catch (delivErr) {
-            try {
-              handleFirestoreError(delivErr, OperationType.CREATE, `deliverables/${deliverableId}`);
-            } catch {
-              // Non-blocking
-            }
-          }
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unexpected error while generating deliverable.');
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const activeMeta =
-    activeTool === 'launchpad'
-      ? {
-          fullName: lpForm.fullName || 'Operator',
-          businessName: lpForm.businessName || 'Sorted Ventures Client',
-          email: lpForm.email,
-        }
-      : {
-          fullName: posForm.fullName || 'Operator',
-          businessName: posForm.businessName || 'Sorted Ventures Client',
-          email: posForm.email,
-        };
+  const answers = activeTool === 'launchpad' ? lpForm : posForm;
+  const review = Object.entries(answers).filter(([key]) => /^q[0-9]/.test(key));
+  const formatAnswer = (value: unknown): string => Array.isArray(value)
+    ? value.map(item => typeof item === 'string' ? item : Object.values(item).join(' · ')).join(' / ')
+    : String(value || '');
 
   return (
     <div className="min-h-screen bg-[#F4F1EA] text-[#2B2F36] flex flex-col">
@@ -785,7 +577,7 @@ export function OwnerTestSandbox({
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <KamonMark className="w-5 h-5 text-[#2B2F36] shrink-0" />
-            <span className="font-display font-extrabold tracking-[0.06em] text-sm whitespace-nowrap">
+            <span className="hidden md:inline font-display font-extrabold tracking-[0.06em] text-sm whitespace-nowrap">
               SORTED VENTURES
             </span>
             <span className="text-[#D4CFC4] hidden sm:inline">·</span>
@@ -822,18 +614,18 @@ export function OwnerTestSandbox({
             <div className="space-y-1.5 max-w-2xl">
               <p className="font-mono text-xs text-[#C85A28]">
                 {isEs
-                  ? 'Acceso Gratuito Completo · Sin Cobro de $195'
-                  : 'Full Free Owner Access · Zero $195 Payment Gate'}
+                  ? 'Solo práctica · Sin cargos'
+                  : 'Practice only · No charges'}
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#2B2F36]">
                 {isEs
-                  ? 'Prueba Cuestionarios y Entregables Automatizados al Instante.'
-                  : 'Test Questionnaires & Automated Customer Deliverables Instantly.'}
+                  ? 'Explora los cuestionarios'
+                  : 'Explore the questionnaires'}
               </h1>
               <p className="text-sm text-[#5A606B] leading-relaxed">
                 {isEs
-                  ? 'Carga un negocio de ejemplo en 1 clic o escribe tus propias respuestas para generar, imprimir en PDF, descargar o enviar por correo la Hoja de Ruta Launchpad y la Carta de 01. Posicionamiento.'
-                  : 'Load a sample business in 1 click or type your own answers below to automatically generate, print to PDF, download, or email a finished Launchpad Roadmap or 01. Positioning Charter.'}
+                  ? 'Practica sin guardar datos, contactar a clientes ni usar IA. Al salir se descartan tus cambios.'
+                  : 'Practice without saving records, contacting customers or using AI. Your edits disappear when you leave.'}
               </p>
             </div>
 
@@ -989,18 +781,16 @@ export function OwnerTestSandbox({
             </div>
           </div>
 
-          {/* Tool Selector + Sample Persona Loader + Save Mode */}
+          {/* Tool selector and persona loader */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2">
             {/* Switch Between Launchpad & 01. Positioning Questionnaires */}
-            <div className="inline-flex items-center p-1 bg-[#E8E3D8] border border-[#D4CFC4] self-start">
+            <div className="flex flex-wrap items-center p-1 bg-[#E8E3D8] border border-[#D4CFC4] self-start">
               <button
                 type="button"
                 onClick={() => {
                   setActiveTool('launchpad');
-                  setGeneratedResult(null);
-                  setError(null);
                 }}
-                className={`px-4 py-2 font-mono text-xs transition-colors whitespace-nowrap ${
+                className={`px-3 py-2 font-mono text-xs transition-colors ${
                   activeTool === 'launchpad'
                     ? 'bg-[#2B2F36] text-[#F4F1EA]'
                     : 'text-[#2B2F36] hover:bg-[#FAF8F4]'
@@ -1012,10 +802,8 @@ export function OwnerTestSandbox({
                 type="button"
                 onClick={() => {
                   setActiveTool('positioning');
-                  setGeneratedResult(null);
-                  setError(null);
                 }}
-                className={`px-4 py-2 font-mono text-xs transition-colors whitespace-nowrap ${
+                className={`px-3 py-2 font-mono text-xs transition-colors ${
                   activeTool === 'positioning'
                     ? 'bg-[#C85A28] text-[#FAF8F4]'
                     : 'text-[#2B2F36] hover:bg-[#FAF8F4]'
@@ -1052,12 +840,12 @@ export function OwnerTestSandbox({
           </div>
         </div>
 
-        {/* Main 2-Column Interactive Workspace: Direct Questionnaire (Left) + Automated Deliverable Output (Right) */}
+        {/* Local questionnaire and answer review */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
           {/* LEFT: Embedded Questionnaire */}
           <form
-            onSubmit={handleRunAutomatedDeliverable}
-            className="xl:col-span-5 bg-[#FAF8F4] border border-[#2B2F36] p-6 space-y-5 no-print"
+            onSubmit={event => event.preventDefault()}
+            className="min-w-0 xl:col-span-5 bg-[#FAF8F4] border border-[#2B2F36] p-6 space-y-5 no-print"
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#D4CFC4]">
               <div>
@@ -1081,16 +869,6 @@ export function OwnerTestSandbox({
                 </h2>
               </div>
 
-              <label className="inline-flex items-center gap-2 font-mono text-[11px] text-[#5A606B] cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={saveToDb}
-                  onChange={(e) => setSaveToDb(e.target.checked)}
-                  className="accent-[#C85A28]"
-                />
-                <Database className="w-3.5 h-3.5" />
-                <span>{isEs ? 'Guardar en Firestore' : 'Also Save to DB'}</span>
-              </label>
             </div>
 
             {activeTool === 'launchpad' ? (
@@ -1370,107 +1148,17 @@ export function OwnerTestSandbox({
               </div>
             )}
 
-            {error && (
-              <div className="p-3 border border-[#C85A28] bg-[#C85A28]/10 text-xs text-[#2B2F36]">
-                {error}
-              </div>
-            )}
-
-            {savedDocId && (
-              <div className="flex items-center gap-2 p-3 bg-[#E8E3D8] border border-[#2B2F36] font-mono text-[11px] text-[#2B2F36]">
-                <Check className="w-3.5 h-3.5 text-[#C85A28] shrink-0" />
-                <span>
-                  {isEs
-                    ? `Guardado en Firestore (${savedDocId}) — visible en Admin Operador`
-                    : `Saved to Firestore (${savedDocId}) — visible in Operator Admin`}
-                </span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={isGenerating}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] disabled:opacity-60 transition-colors"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>
-                    {isEs
-                      ? 'Generando Entregable Automatizado...'
-                      : 'Generating Automated Deliverable...'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4" />
-                  <span>
-                    {activeTool === 'launchpad'
-                      ? isEs
-                        ? 'Generar Hoja de Ruta Launchpad (Gratis)'
-                        : 'Generate Launchpad Roadmap (Free)'
-                      : isEs
-                      ? 'Generar Carta 01. Posicionamiento (Gratis)'
-                      : 'Generate 01. Positioning Charter (Free)'}
-                  </span>
-                </>
-              )}
-            </button>
           </form>
-
-          {/* RIGHT: Live Automated Deliverable Preview & Export */}
-          <div className="xl:col-span-7 space-y-4">
-            {generatedResult ? (
-              <>
-                <DeliverableViewer
-                  result={generatedResult}
-                  meta={activeMeta}
-                  defaultShowQa={true}
-                />
-
-                {generatedResult.kind === 'launchpad' && (
-                  <div className="no-print p-4 bg-[#FAF8F4] border border-[#D4CFC4] flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs text-[#5A606B]">
-                      {isEs
-                        ? '¿Listo para probar el siguiente bloque? Pasa directo a 01. Posicionamiento con estos mismos datos.'
-                        : 'Ready to test the next step? Jump straight into 01. Positioning with these client details.'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTool('positioning');
-                        setGeneratedResult(null);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2B2F36] text-[#F4F1EA] font-mono text-xs hover:bg-[#1e2126] whitespace-nowrap"
-                    >
-                      <span>{isEs ? 'Continuar a 01. Posicionamiento' : 'Continue to 01. Positioning'}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-8 sm:p-12 text-center space-y-4 no-print">
-                <p className="font-mono text-xs text-[#C85A28]">
-                  {isEs ? 'Salida Automatizada del Cliente' : 'Automated Customer Deliverable Output'}
-                </p>
-                <h3 className="font-display text-xl font-bold text-[#2B2F36]">
-                  {activeTool === 'launchpad'
-                    ? isEs
-                      ? 'Tu Hoja de Ruta Diagnóstica de 1 Página Aparecerá Aquí'
-                      : 'Your Finished 1-Page Launchpad Roadmap Appears Here'
-                    : isEs
-                    ? 'Tu Carta de 01. Posicionamiento + Lista Anti-Avatar Aparecerá Aquí'
-                    : 'Your Finished 01. Positioning Charter & Anti-Avatar Checklist Appears Here'}
-                </h3>
-                <p className="text-sm text-[#5A606B] max-w-md mx-auto leading-relaxed">
-                  {isEs
-                    ? 'Haz clic en el botón naranja a la izquierda para transformar las respuestas del cuestionario en un entregable listo para imprimir en PDF, descargar o enviar directo al correo del cliente.'
-                    : 'Click the orange generate button on the left to automatically turn the questionnaire answers into a finished operational sheet ready to print to PDF, download, or email directly to the customer.'}
-                </p>
+          <section className="xl:col-span-7 min-w-0 bg-paper border border-hairline p-6 space-y-5">
+            <h2 className="font-display font-bold text-xl">{isEs ? 'Revisa tus respuestas' : 'Review your answers'}</h2>
+            <p className="text-sm text-slate-muted">{isEs ? 'Este resumen cambia mientras escribes. No genera entregables ni guarda datos.' : 'This summary updates as you type. Nothing is submitted or generated.'}</p>
+            {review.map(([field, value]) => (
+              <div key={field} className="border-t border-hairline pt-3 break-words">
+                <h3 className="text-xs font-mono text-burnt-hover">{field.slice(0, 2).replace('q', isEs ? 'P' : 'Q')}</h3>
+                <p className="mt-1 whitespace-pre-wrap">{formatAnswer(value) || '—'}</p>
               </div>
-            )}
-          </div>
+            ))}
+          </section>
         </div>
       </main>
     </div>

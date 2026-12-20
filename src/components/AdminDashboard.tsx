@@ -1,3 +1,4 @@
+import { linkedCase } from '../lib/intake';
 import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
@@ -696,18 +697,8 @@ export function AdminDashboard({
     }
   }, [selectedBrick]);
 
-  // Auto-link brick submissions to Launchpad records by email (fallback: businessName)
-  const findLinkedLaunchpad = (intake: {
-    email: string;
-    businessName: string;
-  }): LaunchpadSubmissionRecord | undefined => {
-    const emailLower = intake.email.trim().toLowerCase();
-    const bizLower = intake.businessName.trim().toLowerCase();
-    return (
-      submissions.find((s) => s.email.trim().toLowerCase() === emailLower) ||
-      submissions.find((s) => s.businessName.trim().toLowerCase() === bizLower)
-    );
-  };
+  const findLinkedLaunchpad = (intake: { id: string; email: string; businessName: string }) =>
+    linkedCase(intake, submissions);
 
   const findSavedDeliverable = (
     submissionId: string,
@@ -1363,7 +1354,7 @@ export function AdminDashboard({
             </h1>
             <p className="text-sm text-[#5A606B] leading-relaxed mb-6">
               Sign in with your verified Sorted Ventures Google account to manage Launchpad
-              intakes, inspect 01. Positioning worksheets, copy pre-filled Positioning links, and
+              intakes, inspect 01. Positioning worksheets, copy case-specific Positioning links, and
               export AI-ready prompt packages.
             </p>
             {authError && (
@@ -1704,7 +1695,7 @@ export function AdminDashboard({
                                 onClick={() =>
                                   void copyWithFeedback(`link_${lead.id}`, positioningUrl)
                                 }
-                                title="Copy pre-filled English 01. Positioning link for this client"
+                                title="Copy case-specific English 01. Positioning link for this client"
                                 className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D4CFC4] text-xs font-mono text-[#2B2F36] hover:border-[#2B2F36]"
                               >
                                 {copiedId === `link_${lead.id}` ? (
@@ -1724,7 +1715,7 @@ export function AdminDashboard({
                                     buildPreFilledPositioningUrl(lead, 'es')
                                   )
                                 }
-                                title="Copy pre-filled Spanish 01. Positioning link (/#positioning?...&lang=es)"
+                                title="Copy case-specific Spanish 01. Positioning link (/#positioning?...&lang=es)"
                                 className="inline-flex items-center gap-1 px-2 py-1.5 border border-[#D4CFC4] text-xs font-mono text-[#2B2F36] hover:border-[#2B2F36]"
                               >
                                 {copiedId === `link_es_${lead.id}` ? (
@@ -1778,7 +1769,7 @@ export function AdminDashboard({
                     </p>
                     <p className="text-xs text-[#5A606B] max-w-md mx-auto">
                       Click <strong>Copy Positioning Link</strong> on any Launchpad client row to
-                      copy a pre-filled private link (<code>/#positioning?name=...</code>) and text
+                      copy a case-specific link (<code>/#positioning?case=...</code>) and text
                       or email it to paying clients.
                     </p>
                   </div>
@@ -1821,7 +1812,7 @@ export function AdminDashboard({
                                 </button>
                               ) : (
                                 <span className="font-mono text-xs text-[#5A606B]">
-                                  No Launchpad Match
+                                  Verify case manually
                                 </span>
                               )}
                             </td>
@@ -1912,42 +1903,42 @@ export function AdminDashboard({
                 > = {
                   menu: {
                     title: '02. Menu',
-                    emptyHint: '/#menu?name=...',
+                    emptyHint: '/#menu?case=...',
                     nextLabel: '03. Journey Link',
                   },
                   journey: {
                     title: '03. Journey',
-                    emptyHint: '/#journey?name=...',
+                    emptyHint: '/#journey?case=...',
                     nextLabel: '04. Systems Link',
                   },
                   systems: {
                     title: '04. Systems',
-                    emptyHint: '/#systems?name=...',
+                    emptyHint: '/#systems?case=...',
                     nextLabel: '05. Pricing Link',
                   },
                   pricing: {
                     title: '05. Pricing',
-                    emptyHint: '/#pricing-engine?name=...',
+                    emptyHint: '/#pricing-engine?case=...',
                     nextLabel: '06. Connecting Link',
                   },
                   connecting: {
                     title: '06. Connecting',
-                    emptyHint: '/#connecting?name=...',
+                    emptyHint: '/#connecting?case=...',
                     nextLabel: '07. Protection Link',
                   },
                   protection: {
                     title: '07. Protection',
-                    emptyHint: '/#protection?name=...',
+                    emptyHint: '/#protection?case=...',
                     nextLabel: '08. Scorecard Link',
                   },
                   scorecard: {
                     title: '08. Scorecard',
-                    emptyHint: '/#scorecard?name=...',
+                    emptyHint: '/#scorecard?case=...',
                     nextLabel: 'Horizon Link',
                   },
                   horizon: {
                     title: 'Horizon',
-                    emptyHint: '/#horizon?name=...',
+                    emptyHint: '/#horizon?case=...',
                   },
                 };
 
@@ -1961,7 +1952,7 @@ export function AdminDashboard({
                           No {brickTitle} intakes submitted yet
                         </p>
                         <p className="text-xs text-[#5A606B] max-w-md mx-auto">
-                          Open any Launchpad lead inspector to copy a pre-filled private link (
+                          Open any Launchpad lead inspector to copy a case-specific link (
                           <code>{emptyHint}</code>) and send it directly to the client.
                         </p>
                       </div>
@@ -2033,7 +2024,7 @@ export function AdminDashboard({
                                   <p className="text-xs text-[#5A606B]">
                                     {intake.businessName} · {intake.email}
                                   </p>
-                                  {linked && (
+                                  {linked ? (
                                     <button
                                       type="button"
                                       onClick={() => setSelectedLead(linked)}
@@ -2041,7 +2032,7 @@ export function AdminDashboard({
                                     >
                                       Linked · View Launchpad
                                     </button>
-                                  )}
+                                  ) : <p className="mt-1 text-xs text-burnt-hover">Verify case manually</p>}
                                 </td>
                                 <td className="py-3.5 px-4">
                                   {savedDeliv ? (
@@ -2332,7 +2323,7 @@ export function AdminDashboard({
                 {/* Pre-Filled Client Brick Links (Full Inside-Out Spiral) */}
                 <div className="w-full pt-3 border-t border-[#D4CFC4] flex flex-wrap items-center gap-1.5 no-print">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#5A606B] mr-1">
-                    Send Brick Links:
+                    Case links · client enters contact details
                   </span>
                   {(
                     [
@@ -2530,7 +2521,7 @@ export function AdminDashboard({
                           businessName: selectedLead.businessName,
                           email: selectedLead.email,
                         }}
-                        defaultShowQa={true}
+                        operator
                       />
                     )}
                   </div>
@@ -2865,7 +2856,7 @@ export function AdminDashboard({
                           businessName: selectedPositioning.businessName,
                           email: selectedPositioning.email,
                         }}
-                        defaultShowQa={true}
+                        operator
                       />
                     )}
                   </div>
@@ -3462,7 +3453,7 @@ export function AdminDashboard({
                           businessName: record.businessName,
                           email: record.email,
                         }}
-                        defaultShowQa={true}
+                        operator
                       />
                     )}
                   </div>

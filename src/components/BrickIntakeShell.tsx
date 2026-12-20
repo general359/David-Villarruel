@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { focusFirstError, Practice, PracticeNotice, useReceipt, useDelivery, useDraft } from './IntakeTools';
+import { intakeIdWithCase, type ClientParams } from '../lib/intake';
+import { useContext, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { ArrowLeft, ArrowRight, Check, Loader2, RefreshCw, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Loader2, RotateCcw } from 'lucide-react';
 import { triggerSubmissionWebhook } from '../config/siteConfig';
 import {
   generateAutomatedDeliverable,
@@ -25,11 +27,7 @@ import { LanguageToggle, useLanguage } from '../lib/i18n';
 import { DeliverableViewer } from './DeliverableViewer';
 import { KamonMark } from './KamonMark';
 
-export interface BrickClientParams {
-  name?: string;
-  business?: string;
-  email?: string;
-}
+export type BrickClientParams = ClientParams;
 
 export interface BrickQuestionDef {
   field: string;
@@ -173,84 +171,17 @@ export function BrickIntakeShell({
   const { lang } = useLanguage();
   const isEs = lang === 'es';
 
-  const storageKey = useMemo(() => {
-    const emailSlug = (initialParams.email || 'default')
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '_')
-      .slice(0, 48);
-    return `${config.draftKeyPrefix}${emailSlug}`;
-  }, [config.draftKeyPrefix, initialParams.email]);
-
-  const [form, setForm] = useState<BrickFormState>(() => {
-    const base = createInitialState(config, initialParams);
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<BrickFormState>;
-        return {
-          fullName: parsed.fullName || base.fullName,
-          businessName: parsed.businessName || base.businessName,
-          email: parsed.email || base.email,
-          selectedMode: parsed.selectedMode || base.selectedMode,
-          answers: {
-            ...base.answers,
-            ...(parsed.answers || {}),
-          },
-        };
-      }
-    } catch {
-      // Ignore storage read errors
-    }
-    return base;
-  });
-
-  const [savedTime, setSavedTime] = useState<string | null>(null);
-  const [draftCleared, setDraftCleared] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const practice = useContext(Practice);
+  const { form, setForm, clearDraft, savedNotice } = useDraft(config.draftKeyPrefix, initialParams,
+    () => createInitialState(config, initialParams));
+  const [showErrors, setShowErrors] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const [deliverable, setDeliverable] = useState<GeneratedDeliverableResult | null>(null);
-  const [generatingDeliverable, setGeneratingDeliverable] = useState(false);
-  const [deliverableError, setDeliverableError] = useState<string | null>(null);
-
-  // Auto-save draft to localStorage
-  useEffect(() => {
-    if (submittedId) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(form));
-      const time = new Date().toLocaleTimeString(isEs ? 'es-US' : 'en-US', {
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-      setSavedTime(time);
-      setDraftCleared(false);
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [form, storageKey, submittedId, isEs]);
-
-  const savedNotice = draftCleared
-    ? isEs
-      ? 'Borrador borrado'
-      : 'Draft cleared'
-    : savedTime
-    ? isEs
-      ? `Guardado automático · ${savedTime} (puedes cerrar y retomar luego)`
-      : `Saved automatically · ${savedTime} (safe to close & resume later)`
-    : isEs
-    ? 'Guardado automático activo en este dispositivo'
-    : 'Save & Resume Later active on this device';
+  const { submittedId, setSubmittedId, notice } = useReceipt();
+  const delivery = useDelivery();
 
   const updateMetaField = (key: 'fullName' | 'businessName' | 'email', value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
-    if (errors[key]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    }
   };
 
   const updateAnswerField = (field: string, value: string) => {
@@ -258,35 +189,23 @@ export function BrickIntakeShell({
       ...prev,
       answers: { ...prev.answers, [field]: value },
     }));
-    if (errors[field]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-    }
   };
 
   const handleClearDraft = () => {
-    try {
-      localStorage.removeItem(storageKey);
-    } catch {
-      // Ignore
-    }
-    setForm(createInitialState(config, initialParams));
-    setErrors({});
-    setDraftCleared(true);
+    clearDraft();
+    setShowErrors(false);
+    setSubmitError(null);
   };
 
-  const validateAll = (): boolean => {
+  const validateAll = () => {
     const next: Record<string, string> = {};
-    if (form.fullName.trim().length < 2) {
+    if (form.fullName.trim().length < 2 || form.fullName.trim().length > 120) {
       next.fullName = isEs ? 'Ingresa tu nombre completo.' : 'Enter your full name.';
     }
-    if (form.businessName.trim().length < 1) {
+    if (form.businessName.trim().length < 1 || form.businessName.trim().length > 140) {
       next.businessName = isEs ? 'Ingresa el nombre de tu negocio.' : 'Enter your business name.';
     }
-    if (!EMAIL_REGEX.test(form.email.trim())) {
+    if (!EMAIL_REGEX.test(form.email.trim()) || form.email.trim().length > 160) {
       next.email = isEs
         ? 'Usa el mismo correo de Launchpad para vincular tu expediente.'
         : 'Enter the same email used on Launchpad so we can link your file.';
@@ -297,14 +216,15 @@ export function BrickIntakeShell({
         next[q.field] = isEs ? q.errorEs : q.errorEn;
       }
     }
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    return next;
   };
+  const violations = validateAll();
+  const errors: Record<string, string> = showErrors ? violations : {};
+  const errorCount = Object.keys(errors).length;
+  const complete = config.questions.filter(q => !violations[q.field]).length;
 
   const runDeliverableGeneration = async (snapshot: BrickFormState, intakeId: string) => {
-    setGeneratingDeliverable(true);
-    setDeliverableError(null);
-    try {
+    await delivery.run(intakeId, snapshot, async () => {
       const baseData = {
         fullName: snapshot.fullName.trim(),
         businessName: snapshot.businessName.trim(),
@@ -396,57 +316,23 @@ export function BrickIntakeShell({
         result = await generateAutomatedDeliverable('horizon', lang, payload);
       }
 
-      setDeliverable(result);
-
-      const deliverableId = generateSafeId('deliv');
-      const delivPath = `deliverables/${deliverableId}`;
-      try {
-        await setDoc(doc(db, 'deliverables', deliverableId), {
-          submissionId: intakeId,
-          kind: config.kind,
-          lang: result.lang,
-          businessName: snapshot.businessName.trim().slice(0, 140),
-          fullName: snapshot.fullName.trim().slice(0, 120),
-          email: snapshot.email.trim().slice(0, 160),
-          deliverable: result.deliverable as unknown as Record<string, unknown>,
-          status: 'draft' as const,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (persistErr) {
-        try {
-          handleFirestoreError(persistErr, OperationType.CREATE, delivPath);
-        } catch {
-          // Non-blocking: deliverable is still shown to the client
-        }
-      }
-    } catch (err) {
-      setDeliverableError(
-        err instanceof Error
-          ? err.message
-          : isEs
-          ? 'No pudimos generar tu entregable automático ahora mismo.'
-          : 'Could not generate your automated deliverable right now.'
-      );
-    } finally {
-      setGeneratingDeliverable(false);
-    }
+      return result;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    if (!validateAll()) {
-      setSubmitError(
-        isEs
-          ? 'Revisa los campos resaltados arriba antes de guardar tus respuestas.'
-          : 'Please review the highlighted fields above before locking in your answers.'
-      );
+    if (isSubmitting || submittedId) return;
+    if (Object.keys(violations).length) {
+      setShowErrors(true);
+      focusFirstError();
       return;
     }
 
+    if (practice) return;
     setIsSubmitting(true);
-    const intakeId = generateSafeId(config.idPrefix);
+    const intakeId = intakeIdWithCase(generateSafeId(config.idPrefix), initialParams.caseId);
     const path = `${config.collectionName}/${intakeId}`;
 
     const answerPayload: Record<string, string> = {};
@@ -470,11 +356,7 @@ export function BrickIntakeShell({
 
     try {
       await setDoc(doc(db, config.collectionName, intakeId), payload);
-      try {
-        localStorage.removeItem(storageKey);
-      } catch {
-        // Ignore
-      }
+      clearDraft(true);
       void triggerSubmissionWebhook(config.webhookEvent, {
         intakeId,
         fullName: payload.fullName,
@@ -506,7 +388,7 @@ export function BrickIntakeShell({
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <KamonMark className="w-6 h-6 text-[#2B2F36] shrink-0" />
-            <span className="font-display font-extrabold tracking-[0.05em] text-sm whitespace-nowrap">
+            <span className="hidden sm:inline font-display font-extrabold tracking-[0.05em] text-sm whitespace-nowrap">
               SORTED VENTURES
             </span>
             <span className="text-[#D4CFC4] hidden sm:inline">·</span>
@@ -519,18 +401,18 @@ export function BrickIntakeShell({
             <LanguageToggle />
             <button
               type="button"
-              onClick={onReturnHome}
+              disabled={isSubmitting} onClick={onReturnHome}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A606B] hover:text-[#2B2F36] whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              {isEs ? 'Sitio Principal' : 'Main Site'}
+              {practice ? (isEs ? 'Práctica' : 'Practice') : isEs ? 'Sitio Principal' : 'Main Site'}
             </button>
           </div>
         </div>
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-6 py-10 sm:py-14">
-        {submittedId ? (
+        {notice || (submittedId ? (
           <div className="space-y-6">
             <div className="bg-[#FAF8F4] border border-[#2B2F36] p-7 sm:p-9 space-y-5 no-print">
               <div className="flex items-center gap-2 font-mono text-xs text-[#C85A28]">
@@ -540,20 +422,20 @@ export function BrickIntakeShell({
                 </span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#2B2F36]">
-                {isEs ? config.successHeadlineEs : config.successHeadlineEn}
+                {isEs ? 'Recibimos tus respuestas' : 'We received your answers'}
               </h1>
-              <p className="text-sm sm:text-base text-[#5A606B] leading-relaxed max-w-2xl">
-                {isEs ? config.successSubEs : config.successSubEn}
+              <p className="text-sm text-slate-muted">
+                {isEs ? 'Conserva la referencia para consultas o correcciones.' : 'Keep your reference for questions or corrections.'}
               </p>
               <div className="pt-3 border-t border-[#D4CFC4] flex flex-wrap items-center justify-between gap-4">
                 <p className="font-mono text-xs text-[#5A606B]">
                   {isEs
-                    ? `Vinculado a ${form.businessName} (${form.email})`
-                    : `Linked to ${form.businessName} (${form.email})`}
+                    ? `Enviado para ${form.businessName} (${form.email})`
+                    : `Submitted for ${form.businessName} (${form.email})`}
                 </p>
                 <button
                   type="button"
-                  onClick={onReturnHome}
+                  disabled={isSubmitting} onClick={onReturnHome}
                   className="px-5 py-2.5 bg-[#2B2F36] text-[#F4F1EA] text-xs font-semibold hover:bg-[#1e2126] transition-colors"
                 >
                   {isEs ? 'Volver a Sorted Ventures' : 'Return to Sorted Ventures'}
@@ -561,32 +443,11 @@ export function BrickIntakeShell({
               </div>
             </div>
 
-            {generatingDeliverable && (
-              <div className="p-6 bg-[#FAF8F4] border border-[#2B2F36] flex items-center gap-3">
-                <Loader2 className="w-4 h-4 text-[#C85A28] animate-spin shrink-0" />
-                <span className="font-mono text-xs text-[#2B2F36]">
-                  {isEs ? config.generatingLabelEs : config.generatingLabelEn}
-                </span>
-              </div>
-            )}
+            {delivery.deliveryStatus()}
 
-            {deliverableError && !generatingDeliverable && (
-              <div className="p-5 border border-[#C85A28] bg-[#C85A28]/10 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[#2B2F36]">{deliverableError}</p>
-                <button
-                  type="button"
-                  onClick={() => submittedId && void runDeliverableGeneration(form, submittedId)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2B2F36] text-[#F4F1EA] font-mono text-xs hover:bg-[#1e2126]"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  {isEs ? 'Reintentar Generación' : 'Retry Generation'}
-                </button>
-              </div>
-            )}
-
-            {deliverable && !generatingDeliverable && (
+            {delivery.deliverable && (
               <DeliverableViewer
-                result={deliverable}
+                result={delivery.deliverable}
                 meta={{
                   fullName: form.fullName,
                   businessName: form.businessName,
@@ -595,8 +456,14 @@ export function BrickIntakeShell({
               />
             )}
 
+            {config.kind === 'horizon' && !delivery.pending && (
+              <aside className="bg-linen p-5 text-sm">
+                {isEs ? 'Para tu revisión, elige una meta a 12 meses y confirma con tu asesor cuándo contratar o ajustar precios.'
+                  : 'For your review, choose one 12-month goal and confirm the hiring or pricing trigger with your advisor.'}
+              </aside>
+            )}
             {/* Continue to Next Brick Handoff Bar */}
-            {config.nextBrick && onContinueNext && (
+            {!delivery.pending && config.nextBrick && onContinueNext && (
               <div className="no-print bg-[#2B2F36] text-[#F4F1EA] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                 <div className="space-y-1">
                   <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
@@ -627,7 +494,8 @@ export function BrickIntakeShell({
             )}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-8">
+          <form noValidate onSubmit={handleSubmit} className="intake-form space-y-6">
+            <PracticeNotice />
             {/* Title Block */}
             <div className="space-y-3 border-b border-[#2B2F36] pb-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -656,6 +524,16 @@ export function BrickIntakeShell({
               </p>
             </div>
 
+            <div className="space-y-2">
+              <div className="flex justify-between gap-3 text-sm font-semibold">
+                <span>{isEs ? 'Preguntas respondidas' : 'Questions answered'}</span>
+                <span>{complete} / {config.questions.length}</span>
+              </div>
+              <progress className="block h-2 w-full accent-burnt-hover" aria-label={isEs ? 'Preguntas respondidas' : 'Questions answered'}
+                value={complete} max={config.questions.length} />
+              <p className="text-xs text-slate-muted">{isEs ? 'Usa cifras reales o marca las estimaciones. Omite datos bancarios y nombres de clientes.'
+                : 'Use actual figures or label estimates. Leave out bank details and customer names.'}</p>
+            </div>
             {/* Client Info Block */}
             <section className="bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-7 space-y-5">
               <div>
@@ -669,10 +547,10 @@ export function BrickIntakeShell({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2F36] mb-1.5">
+                  <label htmlFor="input-fullName" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
                     {isEs ? 'Nombre Completo *' : 'Full Name *'}
                   </label>
-                  <input
+                  <input id="input-fullName" aria-invalid={!!errors.fullName} aria-describedby={errors.fullName ? "fullName-error" : undefined}
                     type="text"
                     value={form.fullName}
                     onChange={(e) => updateMetaField('fullName', e.target.value)}
@@ -681,15 +559,15 @@ export function BrickIntakeShell({
                     className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
                   />
                   {errors.fullName && (
-                    <p className="text-xs text-[#C85A28] mt-1">{errors.fullName}</p>
+                    <p id="fullName-error" className="text-xs text-burnt-hover mt-1">{errors.fullName}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2F36] mb-1.5">
+                  <label htmlFor="input-businessName" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
                     {isEs ? 'Nombre del Negocio *' : 'Business Name *'}
                   </label>
-                  <input
+                  <input id="input-businessName" aria-invalid={!!errors.businessName} aria-describedby={errors.businessName ? "businessName-error" : undefined}
                     type="text"
                     value={form.businessName}
                     onChange={(e) => updateMetaField('businessName', e.target.value)}
@@ -698,15 +576,15 @@ export function BrickIntakeShell({
                     className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
                   />
                   {errors.businessName && (
-                    <p className="text-xs text-[#C85A28] mt-1">{errors.businessName}</p>
+                    <p id="businessName-error" className="text-xs text-burnt-hover mt-1">{errors.businessName}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2F36] mb-1.5">
+                  <label htmlFor="input-email" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
                     {isEs ? 'Correo (Vincula a Expediente) *' : 'Email (Links to File) *'}
                   </label>
-                  <input
+                  <input id="input-email" aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined}
                     type="email"
                     value={form.email}
                     onChange={(e) => updateMetaField('email', e.target.value)}
@@ -714,7 +592,7 @@ export function BrickIntakeShell({
                     maxLength={160}
                     className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
                   />
-                  {errors.email && <p className="text-xs text-[#C85A28] mt-1">{errors.email}</p>}
+                  {errors.email && <p id="email-error" className="text-xs text-burnt-hover mt-1">{errors.email}</p>}
                 </div>
               </div>
             </section>
@@ -737,6 +615,7 @@ export function BrickIntakeShell({
                     return (
                       <button
                         key={opt.value}
+                        aria-pressed={isSelected}
                         type="button"
                         onClick={() => setForm((prev) => ({ ...prev, selectedMode: opt.value }))}
                         className={`text-left p-4 border transition-colors space-y-1.5 ${
@@ -796,6 +675,8 @@ export function BrickIntakeShell({
                 </label>
                 <textarea
                   id={`${config.kind}-${q.field}`}
+                  aria-invalid={!!errors[q.field]}
+                  aria-describedby={errors[q.field] ? q.field + '-error' : undefined}
                   rows={3}
                   value={form.answers[q.field] || ''}
                   onChange={(e) => updateAnswerField(q.field, e.target.value)}
@@ -803,10 +684,15 @@ export function BrickIntakeShell({
                   maxLength={2000}
                   className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
                 />
-                {errors[q.field] && <p className="text-xs text-[#C85A28]">{errors[q.field]}</p>}
+                {errors[q.field] && <p id={q.field + '-error'} className="text-sm text-burnt-hover">{errors[q.field]}</p>}
               </section>
             ))}
 
+            {errorCount > 0 && (
+              <p role="alert" className="text-sm text-burnt-hover">
+                {isEs ? `Revisa los campos marcados (${errorCount}).` : `Please check the highlighted fields (${errorCount}).`}
+              </p>
+            )}
             {submitError && (
               <div className="p-4 border border-[#C85A28] bg-[#C85A28]/10 text-xs text-[#2B2F36]">
                 {submitError}
@@ -815,10 +701,13 @@ export function BrickIntakeShell({
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
               <p className="font-mono text-[11px] text-[#5A606B]">{savedNotice}</p>
-              <button
+              {practice ? <button className="px-4 py-3 text-sm bg-slate-ink text-white" type="submit">
+                {Object.keys(violations).length ? (isEs ? 'Revisar respuestas' : 'Check answers') :
+                  (isEs ? 'Todo listo · Solo práctica' : 'Complete · Practice only')}
+              </button> : <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] transition-colors disabled:opacity-60"
+                className="intake-submit inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] transition-colors disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <>
@@ -831,10 +720,10 @@ export function BrickIntakeShell({
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
-              </button>
+              </button>}
             </div>
           </form>
-        )}
+        ))}
       </main>
     </div>
   );
