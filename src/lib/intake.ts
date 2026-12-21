@@ -1,3 +1,7 @@
+import type {OfferPlan} from './menu';
+export type ApprovedServices=Pick<OfferPlan,'entry'|'offers'|'changes'>&{
+  components:Pick<OfferPlan['assets'][number],'name'|'role'|'unit'|'delegate'>[]
+};
 // A case reference is a correlation key only. It never grants read access.
 export interface ClientParams {
   name?: string;
@@ -5,6 +9,12 @@ export interface ClientParams {
   email?: string;
   caseId?: string;
   practice?: boolean;
+  selectedBuyers?: {segment:string; buyingTrigger:string}[];
+  path?: import('./servicePath').Path;
+  offerIndex?: number;
+  approvedServices?: ApprovedServices;
+  menuNeeds?: {buyer:string; need:string; outcome:string; evidence:string; source:string}[];
+  menuDecisions?: Partial<Record<'q1KeepServices' | 'q2KillList' | 'q4ScopeCreepFences', string>>;
 }
 
 export function caseRef(value?: string | null) {
@@ -77,7 +87,8 @@ export function readDraft<T extends Draft>(store: Storage, key: string, prefix: 
         if (!Array.isArray(value)) return;
         if (field === 'q3BuyerProfiles') {
           if (!value.length || value.length > 3 || !value.every(b =>
-            b && ['whoWritesCheck', 'trigger', 'whyHighProfit'].every(k => typeof b[k] === 'string'))) return;
+            b && ['whoWritesCheck', 'trigger', 'whyHighProfit'].every(k => typeof b[k] === 'string') &&
+            ['roles','economics'].every(k => b[k] === undefined || typeof b[k] === 'string'))) return;
         } else if (!value.every(v => typeof v === 'string')) return;
       } else if (field === 'answers') {
         if (!value || typeof value !== 'object' || Array.isArray(value) ||

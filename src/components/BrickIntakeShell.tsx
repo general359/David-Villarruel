@@ -1,6 +1,15 @@
+import {measures,stages,scoreNotes} from '../lib/scorecard';
+import {horizonPrefix} from '../lib/fieldwork';
+import {CostWorksheet} from './CostWorksheet';
+import {priceAudit} from '../lib/costWorksheet';
+import {ServicePath} from './ServicePath';
+import {ServiceScope} from './ServiceScope';
+import {handoffParams} from '../lib/servicePath';
+import {pagesHtml,type Page} from '../lib/positioningDocuments';
+import {saveFile,printFile} from '../lib/print';
 import { focusFirstError, Practice, PracticeNotice, useReceipt, useDelivery, useDraft } from './IntakeTools';
 import { intakeIdWithCase, type ClientParams } from '../lib/intake';
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { ArrowLeft, ArrowRight, Check, Loader2, RotateCcw } from 'lucide-react';
 import { triggerSubmissionWebhook } from '../config/siteConfig';
@@ -10,7 +19,6 @@ import {
   type GeneratedDeliverableResult,
   type HorizonInputPayload,
   type JourneyInputPayload,
-  type MenuInputPayload,
   type PricingInputPayload,
   type ProtectionInputPayload,
   type ScorecardInputPayload,
@@ -62,7 +70,6 @@ export interface BrickModeSelectorDef {
 
 export interface BrickIntakeConfig {
   kind:
-    | 'menu'
     | 'journey'
     | 'systems'
     | 'pricing'
@@ -71,7 +78,6 @@ export interface BrickIntakeConfig {
     | 'scorecard'
     | 'horizon';
   collectionName:
-    | 'menuIntakes'
     | 'journeyIntakes'
     | 'systemsIntakes'
     | 'pricingIntakes'
@@ -82,7 +88,6 @@ export interface BrickIntakeConfig {
   idPrefix: string;
   draftKeyPrefix: string;
   webhookEvent:
-    | 'menu_02_intake'
     | 'journey_03_intake'
     | 'systems_04_intake'
     | 'pricing_05_intake'
@@ -174,6 +179,10 @@ export function BrickIntakeShell({
   const practice = useContext(Practice);
   const { form, setForm, clearDraft, savedNotice } = useDraft(config.draftKeyPrefix, initialParams,
     () => createInitialState(config, initialParams));
+  const [checked,setChecked]=useState(false);
+  const locked=useRef(false);
+  const isHorizon=config.kind==='horizon';
+  const answerKey=(key:string)=>isHorizon&&key==='q5PeerReferralNetwork'?'independence':key;
   const [showErrors, setShowErrors] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -197,25 +206,42 @@ export function BrickIntakeShell({
     setSubmitError(null);
   };
 
+  const selected=Number(form.answers.menuChoice??initialParams.offerIndex??0);
+  const activeIndex=initialParams.approvedServices?.offers[selected]?selected:0;
+  const attach=(i:number,values:string[])=>setForm(old=>{
+    const answers:Record<string,string>={...old.answers,menuChoice:String(i)};
+    config.questions.forEach((q,j)=>{answers['menu_'+q.field]=values[j]||'';});
+    return {...old,answers};
+  });
+  const nextParams=handoffParams({...initialParams,offerIndex:activeIndex},form,practice);
+  if(selected<0)delete nextParams.approvedServices;
+  const score=config.kind==='scorecard'?scoreNotes(form.answers,isEs):null;
+  const audit=config.kind==='pricing'?priceAudit(form.answers,isEs):null;
+  const assembled=Object.fromEntries(config.questions.map((q,i)=>[q.field,[
+    (answerKey(q.field)!==q.field?horizonPrefix:'')+(form.answers[answerKey(q.field)]?.trim()||''),form.answers['menu_'+q.field]?.trim(),audit?.notes[i],score?.[i],
+  ].filter(Boolean).join('\n')]));
   const validateAll = () => {
     const next: Record<string, string> = {};
-    if (form.fullName.trim().length < 2 || form.fullName.trim().length > 120) {
+    if (!practice && (form.fullName.trim().length < 2 || form.fullName.trim().length > 120)) {
       next.fullName = isEs ? 'Ingresa tu nombre completo.' : 'Enter your full name.';
     }
-    if (form.businessName.trim().length < 1 || form.businessName.trim().length > 140) {
+    if (!practice && (form.businessName.trim().length < 1 || form.businessName.trim().length > 140)) {
       next.businessName = isEs ? 'Ingresa el nombre de tu negocio.' : 'Enter your business name.';
     }
-    if (!EMAIL_REGEX.test(form.email.trim()) || form.email.trim().length > 160) {
-      next.email = isEs
+    if (!practice && (!EMAIL_REGEX.test(form.email.trim()) || form.email.trim().length > 160)) {
+      next.email = !initialParams.caseId ? (isEs ? 'Ingresa un correo válido.' : 'Enter a valid email address.') : isEs
         ? 'Usa el mismo correo de Launchpad para vincular tu expediente.'
         : 'Enter the same email used on Launchpad so we can link your file.';
     }
     for (const q of config.questions) {
-      const val = (form.answers[q.field] || '').trim();
-      if (val.length < 5) {
+      const val = (form.answers[answerKey(q.field)] || '').trim();
+      if (assembled[q.field].length>2000){
+        next[q.field]=isEs?'Acorta la respuesta, la hoja y las notas a 2,000 caracteres en total.':'Shorten the answer, worksheet and notes to 2,000 characters combined.';
+      } else if (val.length < 5) {
         next[q.field] = isEs ? q.errorEs : q.errorEn;
       }
     }
+    if(audit)for(const field of audit.invalid)next['audit_'+field]=isEs?'Revisa la cifra.':'Check this number.';
     return next;
   };
   const violations = validateAll();
@@ -232,17 +258,7 @@ export function BrickIntakeShell({
       };
 
       let result: GeneratedDeliverableResult;
-      if (config.kind === 'menu') {
-        const payload: MenuInputPayload = {
-          ...baseData,
-          q1KeepServices: (snapshot.answers.q1KeepServices || '').trim(),
-          q2KillList: (snapshot.answers.q2KillList || '').trim(),
-          q3TierIdeas: (snapshot.answers.q3TierIdeas || '').trim(),
-          q4ScopeCreepFences: (snapshot.answers.q4ScopeCreepFences || '').trim(),
-          q5DecoyAndRecurring: (snapshot.answers.q5DecoyAndRecurring || '').trim(),
-        };
-        result = await generateAutomatedDeliverable('menu', lang, payload);
-      } else if (config.kind === 'journey') {
+      if (config.kind === 'journey') {
         const payload: JourneyInputPayload = {
           ...baseData,
           q1BookingToStart: (snapshot.answers.q1BookingToStart || '').trim(),
@@ -323,21 +339,22 @@ export function BrickIntakeShell({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    if (isSubmitting || submittedId) return;
+    if (isSubmitting || submittedId || locked.current) return;
     if (Object.keys(violations).length) {
       setShowErrors(true);
       focusFirstError();
       return;
     }
 
-    if (practice) return;
+    if (practice) { setChecked(true); return; }
+    locked.current=true;
     setIsSubmitting(true);
     const intakeId = intakeIdWithCase(generateSafeId(config.idPrefix), initialParams.caseId);
     const path = `${config.collectionName}/${intakeId}`;
 
     const answerPayload: Record<string, string> = {};
     for (const q of config.questions) {
-      answerPayload[q.field] = (form.answers[q.field] || '').trim().slice(0, 2000);
+      answerPayload[q.field] = assembled[q.field];
     }
 
     const payload: Record<string, unknown> = {
@@ -365,8 +382,9 @@ export function BrickIntakeShell({
       });
       setSubmittedId(intakeId);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      void runDeliverableGeneration(form, intakeId);
+      void runDeliverableGeneration({...form,answers:assembled}, intakeId);
     } catch (err) {
+      locked.current=false;
       try {
         handleFirestoreError(err, OperationType.CREATE, path);
       } catch {
@@ -380,6 +398,14 @@ export function BrickIntakeShell({
       setIsSubmitting(false);
     }
   };
+
+  const worksheet:Page={
+    title:isEs?config.titleEs:config.titleEn,
+    intro:isEs?'Práctica privada · Respuestas del dueño pendientes de revisión.':'Private practice · Owner answers awaiting review.',
+    tables:[{title:isEs?'Preparación escrita':'Written preparation',columns:[],
+      rows:config.questions.map(q=>[isEs?q.kickerEs:q.kickerEn,answerKey(q.field)!==q.field?assembled[q.field].slice(horizonPrefix.length):assembled[q.field]])}],
+  };
+  const practiceHtml=()=>pagesHtml([worksheet],worksheet.title,isEs,'',true);
 
   return (
     <div className="min-h-screen bg-[#F4F1EA] text-[#2B2F36] flex flex-col">
@@ -458,40 +484,12 @@ export function BrickIntakeShell({
 
             {config.kind === 'horizon' && !delivery.pending && (
               <aside className="bg-linen p-5 text-sm">
-                {isEs ? 'Para tu revisión, elige una meta a 12 meses y confirma con tu asesor cuándo contratar o ajustar precios.'
-                  : 'For your review, choose one 12-month goal and confirm the hiring or pricing trigger with your advisor.'}
+                {isEs ? 'Acuerda quién decidirá durante tu ausencia y cuándo revisarás el resultado.'
+                  : 'Agree who will decide during your absence and when to review the result.'}
               </aside>
             )}
-            {/* Continue to Next Brick Handoff Bar */}
-            {!delivery.pending && config.nextBrick && onContinueNext && (
-              <div className="no-print bg-[#2B2F36] text-[#F4F1EA] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                <div className="space-y-1">
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                    {isEs ? config.nextBrick.kickerEs : config.nextBrick.kickerEn}
-                  </p>
-                  <h2 className="font-display text-lg sm:text-xl font-bold">
-                    {isEs ? config.nextBrick.titleEs : config.nextBrick.titleEn}
-                  </h2>
-                  <p className="text-xs text-[#E8E3D8]/85 max-w-xl leading-relaxed">
-                    {isEs ? config.nextBrick.descEs : config.nextBrick.descEn}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onContinueNext({
-                      name: form.fullName.trim(),
-                      business: form.businessName.trim(),
-                      email: form.email.trim(),
-                    })
-                  }
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#C85A28] text-[#FAF8F4] text-xs font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap shrink-0"
-                >
-                  {isEs ? config.nextBrick.ctaEs : config.nextBrick.ctaEn}
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+            {!delivery.pending && config.kind!=='horizon' && <ServicePath
+              stage={config.kind==='pricing'?'pricing-engine':config.kind} params={nextParams} fallback={onContinueNext}/>}
           </div>
         ) : (
           <form noValidate onSubmit={handleSubmit} className="intake-form space-y-6">
@@ -534,8 +532,8 @@ export function BrickIntakeShell({
               <p className="text-xs text-slate-muted">{isEs ? 'Usa cifras reales o marca las estimaciones. Omite datos bancarios y nombres de clientes.'
                 : 'Use actual figures or label estimates. Leave out bank details and customer names.'}</p>
             </div>
-            {/* Client Info Block */}
-            <section className="bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-7 space-y-5">
+            {initialParams.approvedServices&&<ServiceScope scope={initialParams.approvedServices} stage={config.kind} es={isEs} index={activeIndex} apply={attach}/>}
+            {!practice&&<section className="bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-7 space-y-5">
               <div>
                 <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                   {isEs ? 'Vínculo con Expediente' : 'Client File Link'}
@@ -595,8 +593,12 @@ export function BrickIntakeShell({
                   {errors.email && <p id="email-error" className="text-xs text-burnt-hover mt-1">{errors.email}</p>}
                 </div>
               </div>
-            </section>
+            </section>}
 
+            {isHorizon&&form.answers.q5PeerReferralNetwork&&<details className="p-4 border">
+              <summary>{isEs?'Respuesta anterior sobre referencias. No se enviará.':'Previous referral answer. It will not be sent.'}</summary>
+              <p>{form.answers.q5PeerReferralNetwork}</p></details>}
+            {audit&&<CostWorksheet es={isEs} values={form.answers} edit={updateAnswerField}/>}
             {/* Optional Adaptive Mode Selector (e.g., 08. Scorecard Solo vs. Multi-Crew) */}
             {config.modeSelector && (
               <section className="bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-7 space-y-4">
@@ -656,6 +658,17 @@ export function BrickIntakeShell({
               </section>
             )}
 
+            {score&&<fieldset className="sv-form p-5 bg-paper space-y-4">
+              <legend className="font-semibold">{isEs?'Qué medir ahora · opcional':'What to watch now · optional'}</legend>
+              <label>{isEs?'Etapa actual':'Current stage'}
+                <select value={form.answers.stage||'0'} onChange={e=>updateAnswerField('stage',e.target.value)}>
+                  {stages.map((name,i)=><option key={i} value={i}>{name[isEs?1:0]}</option>)}
+                </select>
+              </label>
+              {measures.map((row,i)=><label key={i}><input type="checkbox" checked={form.answers['measure'+i]==='yes'}
+                onChange={e=>updateAnswerField('measure'+i,e.target.checked?'yes':'')}/> {row[isEs?1:0]}</label>)}
+            </fieldset>}
+
             {/* 5 Domain Questions */}
             {config.questions.map((q) => (
               <section
@@ -678,12 +691,16 @@ export function BrickIntakeShell({
                   aria-invalid={!!errors[q.field]}
                   aria-describedby={errors[q.field] ? q.field + '-error' : undefined}
                   rows={3}
-                  value={form.answers[q.field] || ''}
-                  onChange={(e) => updateAnswerField(q.field, e.target.value)}
+                  value={form.answers[answerKey(q.field)] || ''}
+                  onChange={(e) => updateAnswerField(answerKey(q.field), e.target.value)}
                   placeholder={isEs ? q.placeholderEs : q.placeholderEn}
                   maxLength={2000}
                   className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
                 />
+                {!!form.answers['menu_'+q.field]&&<label className="sv-form block text-sm">
+                  {isEs?'Notas del Menú que se incluirán en esta respuesta':'Menu notes included with this answer'}
+                  <textarea rows={3} value={form.answers['menu_'+q.field]} onChange={e=>updateAnswerField('menu_'+q.field,e.target.value)}/>
+                </label>}
                 {errors[q.field] && <p id={q.field + '-error'} className="text-sm text-burnt-hover">{errors[q.field]}</p>}
               </section>
             ))}
@@ -722,6 +739,17 @@ export function BrickIntakeShell({
                 )}
               </button>}
             </div>
+            {practice&&checked&&!Object.keys(violations).length&&<section className="sv-book" role="region" aria-label={worksheet.intro}>
+              <article><h2>{worksheet.title}</h2><p>{worksheet.intro}</p>
+                <dl>{worksheet.tables[0].rows.map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
+                <div className="sv-actions">
+                  <button type="button" onClick={()=>printFile(practiceHtml())}>{isEs?'Imprimir':'Print'}</button>
+                  <button type="button" onClick={()=>saveFile(config.kind+'-practice.html',practiceHtml())}>{isEs?'Descargar respuestas':'Download answers'}</button>
+                </div>
+                {config.kind!=='horizon'&&<ServicePath stage={config.kind==='pricing'?'pricing-engine':config.kind}
+                  params={nextParams} fallback={onContinueNext}/>}
+              </article>
+            </section>}
           </form>
         ))}
       </main>

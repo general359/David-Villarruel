@@ -4,8 +4,14 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
+  const review = mode === 'review';
+  if (review && process.env.VERCEL_ENV === 'production') {
+    throw new Error('The Sorted Ventures review build is for previews only.');
+  }
   return {
+    // A protected review is independent of any local integration settings.
+    ...(review ? { envPrefix: 'SV_REVIEW_PUBLIC_' } : {}),
     plugins: [
       react(),
       tailwindcss(),
@@ -15,11 +21,8 @@ export default defineConfig(() => {
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
-        closeBundle(error?: Error): void {
-          if (error) {
-            return;
-          }
-          const distDir = path.resolve(__dirname, 'dist');
+        writeBundle(options): void {
+          const distDir = path.resolve(__dirname, options.dir || 'dist');
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {

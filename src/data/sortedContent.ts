@@ -104,7 +104,7 @@ export const LAUNCHPAD_INDUSTRY_PRESETS: {
 
 export const OWNER_QUESTIONS = [
   { question: 'You’re fully booked. Which jobs were worth repeating?', change: 'Compare payments and costs for each job on a weekly scorecard.' },
-  { question: 'Are you rewriting the same quote every night?', change: 'Use a service menu to show what each price includes.' },
+  { question: 'Are you rewriting the same quote every night?', change: 'Show what each service includes and where the work stops.' },
   { question: 'Does extra work get done before anyone approves the price?', change: 'A crew checklist names who asks for approval and who updates the invoice.' },
 ];
 
@@ -125,7 +125,7 @@ export const OPERATOR_TRACKS: OperatorTrack[] = [
     ],
     outcomeTitle: 'Optional tools we can build',
     outcomes: [
-      'A three-tier menu showing what each price includes and what costs extra (02. Menu)',
+      'A buyer menu showing what is included and what needs separate approval (02. Menu)',
       'A quote sheet and scripts for handling new inquiries (05. Pricing, 06. Connecting)',
       'A checklist of banking, insurance and contract questions for your advisers (07. Protection)',
       'A customer profile and questions to decide which jobs to quote (01. Positioning)',
@@ -256,8 +256,8 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     role: 'Internal',
     title: '01. Positioning',
     hook: 'Do you take jobs that cost more time than they are worth?',
-    deliverable: 'A buyer profile, a list of work you accept or decline, and five questions to screen inquiries.',
-    problemSolved: 'Use the questions to decide whether a job fits before preparing a quote.',
+    deliverable: 'A six-part workbook with buyer priorities, a needs map, positioning, messages, five screening questions and a ten-inquiry tracker.',
+    problemSolved: 'Give the team a printable call sheet to decide when to quote, clarify, ask you or decline.',
     bundles: ['Profit & Quoting Engine', 'Business-in-a-Box', 'Single Brick ($250)'],
   },
   {
@@ -268,7 +268,7 @@ export const SPIRAL_BRICKS: SpiralBrick[] = [
     role: 'Internal',
     title: '02. Menu',
     hook: 'Does every request turn into a custom package?',
-    deliverable: 'Three service tiers with inclusions, exclusions and options for custom or recurring work.',
+    deliverable: 'A buyer menu, a guide to handling changes and a list of tasks you can delegate.',
     problemSolved: 'Point to what is included and what needs a separate quote.',
     bundles: ['Profit & Quoting Engine', 'Business-in-a-Box', 'B2B Commercial Scaling Sprint', 'Single Brick ($250)'],
   },
@@ -420,8 +420,8 @@ export const PRICING_TIERS: PricingTier[] = [
     audience: 'For owners who need consistent quotes and clearer scope',
     bricksIncluded: BUNDLE_MAP['profit-quoting'].bricksIncluded,
     highlights: [
-      '01. Positioning — Strategic Charter & Anti-Avatar Red Flag Filter',
-      '02. Menu — Good / Better / Best Turnkey Tiers with Scope Fences',
+      '01. Positioning — Customer strategy workbook and employee call sheet',
+      '02. Menu — Service options, inclusions and limits',
       '04. Systems — Three job checklists and a first-day training guide',
       '05. Pricing — Quote sheet with minimum prices and rules for extras',
       'Horizon — 12-Month Capacity & Hiring Trigger Graduation Close',

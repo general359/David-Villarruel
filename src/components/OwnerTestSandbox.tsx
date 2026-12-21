@@ -20,7 +20,7 @@ import { KamonMark } from './KamonMark';
 
 interface OwnerTestSandboxProps {
   onReturnHome: () => void;
-  onOpenAdmin: () => void;
+  onOpenAdmin?: () => void;
   onOpenLaunchpadModal: () => void;
   onOpenPositioningPage: (params: { name?: string; business?: string; email?: string }) => void;
   onOpenMenuPage?: (params: { name?: string; business?: string; email?: string }) => void;
@@ -588,13 +588,13 @@ export function OwnerTestSandbox({
 
           <div className="flex items-center gap-4 shrink-0">
             <LanguageToggle />
-            <button
+            {onOpenAdmin && <button
               type="button"
               onClick={onOpenAdmin}
               className="hidden sm:inline-flex items-center px-3 py-1.5 border border-[#D4CFC4] font-mono text-xs text-[#2B2F36] hover:border-[#2B2F36] whitespace-nowrap"
             >
               {isEs ? 'Admin Operador' : 'Operator Admin'}
-            </button>
+            </button>}
             <button
               type="button"
               onClick={onReturnHome}
@@ -975,7 +975,7 @@ export function OwnerTestSandbox({
 
                 <div>
                   <label className="block font-mono text-[11px] text-[#C85A28] mb-0.5">
-                    {isEs ? 'P1 · Enfoque Principal' : 'Q1 · Core Focus'}
+                    {isEs ? 'P1 · Visión del dueño' : 'Q1 · Owner vision'}
                   </label>
                   <textarea
                     rows={2}
@@ -987,7 +987,7 @@ export function OwnerTestSandbox({
 
                 <div>
                   <label className="block font-mono text-[11px] text-[#C85A28] mb-0.5">
-                    {isEs ? 'P2 · Trampa de Bajo Margen' : 'Q2 · Commodity Trap'}
+                    {isEs ? 'P2 · Límites del servicio' : 'Q2 · Service boundaries'}
                   </label>
                   <textarea
                     rows={2}
@@ -1000,7 +1000,7 @@ export function OwnerTestSandbox({
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[11px] text-[#C85A28]">
-                      {isEs ? 'P3 · Clientes Ideales' : 'Q3 · Ideal Buyer Profiles'}
+                      {isEs ? 'P3 · Clientes por prioridad' : 'Q3 · Buyers in priority order'}
                     </span>
                     {posForm.q3BuyerProfiles.length < 3 && (
                       <button
@@ -1061,7 +1061,7 @@ export function OwnerTestSandbox({
                         type="text"
                         value={b.whyHighProfit}
                         onChange={(e) => updateBuyer(idx, 'whyHighProfit', e.target.value)}
-                        placeholder={isEs ? 'Por qué es rentable y bajo estrés' : 'Why high-profit & low-stress'}
+                        placeholder={isEs ? 'Motivo de prioridad y datos conocidos' : 'Reason for priority and known figures'}
                         className="w-full px-2.5 py-1.5 bg-[#FAF8F4] border border-[#D4CFC4] text-xs outline-none"
                       />
                     </div>
@@ -1122,7 +1122,7 @@ export function OwnerTestSandbox({
 
                 <div>
                   <span className="block font-mono text-[11px] text-[#C85A28] mb-1.5">
-                    {isEs ? 'P7 · Banderas Rojas Anti-Avatar' : 'Q7 · Anti-Avatar Red Flags'}
+                    {isEs ? 'P7 · Situaciones por aclarar' : 'Q7 · Situations to clarify'}
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     {content.positioningAntiAvatarFlags.map((flag) => {

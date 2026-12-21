@@ -1,3 +1,5 @@
+import {OpenModule} from './components/ServicePath';
+import { ModuleEntry, ReturningClientRequest } from './components/ModuleEntry';
 import { Practice } from './components/IntakeTools';
 import { caseRef, draftIdentity, type ClientParams as BrickParams } from './lib/intake';
 import { useEffect, useMemo, useState } from 'react';
@@ -30,6 +32,7 @@ import { Step0DiagnosticModal } from './components/Step0DiagnosticModal';
 import { Step1IntakePage } from './components/Step1IntakePage';
 import { SystemsIntakePage } from './components/SystemsIntakePage';
 
+const reviewOnly = import.meta.env.MODE === 'review';
 type PublicPage = 'home' | 'spiral' | 'who-we-serve' | 'pricing' | 'about' | 'partners';
 
 
@@ -69,7 +72,7 @@ function parseHashRoute(): AppRoute {
   const queryString = queryIdx >= 0 ? rawHash.slice(queryIdx + 1) : '';
 
   if (base === '#admin') {
-    return { kind: 'admin' };
+    return { kind: reviewOnly ? 'test' : 'admin' };
   }
 
   if (base === '#test' || base === '#sandbox') {
@@ -78,7 +81,8 @@ function parseHashRoute(): AppRoute {
 
   const parseBrickParams = (): BrickParams => {
     const search = queryString ? new URLSearchParams(queryString) : null;
-    const practice = search?.get('practice') === '1';
+    const practice = reviewOnly || search?.get('practice') === '1';
+    if (reviewOnly) return { practice };
     const state = window.history.state;
     const contact = !practice && state?.handoff === rawHash ? state.contact : undefined;
     return {
@@ -260,14 +264,16 @@ export default function App() {
     params: BrickParams
   ) => {
     setLaunchpadOpen(false);
-    const practice = route.kind === 'test' || ('params' in route && route.params.practice);
+    const practice = reviewOnly || route.kind === 'test' || ('params' in route && route.params.practice);
     const caseId = params.caseId || ('params' in route ? route.params.caseId : undefined);
     const search = new URLSearchParams({ lang });
     if (practice) search.set('practice', '1');
     else if (caseId) search.set('case', caseId);
     const hash = '#' + kind + '?' + search;
     // Keep the same-tab handoff out of copied URLs. Practice data stays in memory.
-    window.history.pushState(practice ? null : { handoff: hash, contact: params }, '', hash);
+    const continuing = 'params' in route && history.state?.moduleEntry === window.location.hash;
+    window.history.pushState(practice ? null : { handoff: hash, contact: params,
+      ...(continuing ? {moduleEntry:hash} : {}) }, '', hash);
     setRoute({ kind, params: { ...params, caseId, practice } });
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -287,6 +293,7 @@ export default function App() {
   const openHorizonWithParams = (params: BrickParams) => openBrickWithParams('horizon', params);
 
   if (route.kind === 'admin') {
+    if (reviewOnly) return null;
     return (
       <AdminDashboard
         onBackToSite={() => navigateToPage('home')}
@@ -301,7 +308,7 @@ export default function App() {
       <Practice.Provider value={true}>
         <OwnerTestSandbox
           onReturnHome={() => navigateToPage('home')}
-          onOpenAdmin={openAdminView}
+          onOpenAdmin={reviewOnly ? undefined : openAdminView}
           onOpenLaunchpadModal={() => setLaunchpadOpen(true)}
           onOpenPositioningPage={openPositioningWithParams}
           onOpenMenuPage={openMenuWithParams}
@@ -319,18 +326,21 @@ export default function App() {
           onClose={closeLaunchpad}
           preselectedNote={launchpadContext}
           onContinueToPositioning={openPositioningWithParams}
+        onContinueToProtection={openProtectionWithParams}
         />
         <PartnerApplicationModal isOpen={partnerOpen} onClose={() => setPartnerOpen(false)} />
       </Practice.Provider>
     );
   }
 
-  const practice = 'params' in route && !!route.params.practice;
+  const practice = reviewOnly || ('params' in route && !!route.params.practice);
   const exitIntake = practice ? openTestSandbox : () => navigateToPage('home');
   const intake = (page: React.ReactNode) => (
     <Practice.Provider value={practice}
       key={'params' in route ? route.kind + draftIdentity(route.params) : route.kind}>
-      {page}
+      <OpenModule.Provider value={openBrickWithParams}>
+        {route.kind === 'horizon' ? page : <ModuleEntry practice={practice}>{page}</ModuleEntry>}
+      </OpenModule.Provider>
     </Practice.Provider>
   );
 
@@ -432,7 +442,13 @@ export default function App() {
       : content.spiralBricks.filter((brick) => brick.blockId === activeBlock);
 
   return (
+    <Practice.Provider value={reviewOnly}>
     <div className="min-h-screen bg-[#F4F1EA] text-[#2B2F36] flex flex-col">
+      {reviewOnly && <aside className="bg-slate-ink text-white px-4 py-2 text-center text-sm">
+        {isEs ? 'Vista privada · Formularios de práctica. Sin envíos, pagos ni IA.' :
+          'Private preview · Practice forms only. No submissions, payments or AI.'}
+        {' '}<a className="underline" href="#test">{isEs ? 'Explorar módulos' : 'Explore modules'}</a>
+      </aside>}
       <header className="sticky top-0 z-40 bg-bone/95 backdrop-blur-xs border-b border-hairline">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-1 sm:gap-5">
           {/* Zone 1: Brand Wordmark -> Home */}
@@ -970,19 +986,11 @@ export default function App() {
                   </p>
                   <p className="text-xs text-[#5A606B] mt-1">
                     {isEs
-                      ? 'Disponible después de la evaluación o para clientes anteriores. El crédito de $195 solo se aplica a paquetes.'
-                      : 'Available after the assessment or for returning clients. The $195 credit applies only to bundles.'}
+                      ? 'Los clientes nuevos deben comenzar con Launchpad ($195). Los clientes anteriores pueden comprar un servicio individual. El crédito solo se aplica a paquetes.'
+                      : 'New clients must start with Launchpad ($195). Returning clients can buy an individual service. The credit applies only to bundles.'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    openLaunchpad(isEs ? 'Servicio individual ($250)' : 'Individual service ($250)')
-                  }
-                  className="px-5 py-2.5 border border-[#2B2F36] text-xs font-semibold text-[#2B2F36] hover:bg-[#E8E3D8] transition-colors whitespace-nowrap shrink-0"
-                >
-                  {primaryCtaLabel}
-                </button>
+                <ReturningClientRequest />
               </div>
 
               <p className="text-sm text-slate-muted border-t border-hairline pt-5">
@@ -1009,8 +1017,8 @@ export default function App() {
                 </h1>
                 <p className="text-sm sm:text-base text-[#5A606B] leading-relaxed">
                   {isEs
-                    ? 'Los dueños independientes detectan la palabrería de consultoría en diez segundos. Cada carta de posicionamiento, lista laminada y matriz de precios que construimos sigue tres estándares que jamás comprometemos.'
-                    : 'Independent service owners spot empty consulting talk in ten seconds. Every positioning charter, laminated checklist, and pricing matrix we build is governed by three standards we refuse to compromise.'}
+                    ? 'Los dueños independientes detectan la palabrería de consultoría en diez segundos. Cada guía de posicionamiento, lista laminada y matriz de precios que construimos sigue tres estándares que jamás comprometemos.'
+                    : 'Independent service owners spot empty consulting talk in ten seconds. Every positioning workbook, laminated checklist, and pricing matrix we build is governed by three standards we refuse to compromise.'}
                 </p>
               </div>
 
@@ -1187,13 +1195,13 @@ export default function App() {
             >
               {isEs ? 'Laboratorio de Pruebas' : 'Free Test Sandbox'}
             </button>
-            <button
+            {!reviewOnly && <button
               type="button"
               onClick={openAdminView}
               className="font-mono text-[11px] hover:text-[#2B2F36] underline underline-offset-4"
             >
               {isEs ? 'Admin Operador' : 'Operator Admin'}
-            </button>
+            </button>}
           </div>
         </div>
       </footer>
@@ -1204,9 +1212,11 @@ export default function App() {
         onClose={closeLaunchpad}
         preselectedNote={launchpadContext}
         onContinueToPositioning={openPositioningWithParams}
+        onContinueToProtection={openProtectionWithParams}
       />
       <PartnerApplicationModal isOpen={partnerOpen} onClose={() => setPartnerOpen(false)} />
       <LegalModal docType={legalDoc} onClose={() => setLegalDoc(null)} />
     </div>
+    </Practice.Provider>
   );
 }

@@ -1,3 +1,5 @@
+import {horizonPrefix} from '../lib/fieldwork';
+import {menuReviewRows} from '../lib/menuIntake';
 import { linkedCase } from '../lib/intake';
 import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
@@ -78,7 +80,6 @@ import {
   type ConnectingIntakeRecord,
   type DeliverableKind,
   type DeliverableRecord,
-  type DeliverableStatus,
   type DiagnosticStatus,
   type HorizonIntakeRecord,
   type JourneyIntakeRecord,
@@ -94,7 +95,7 @@ import {
   type SystemsIntakeRecord,
 } from '../lib/firebase';
 import type { Lang } from '../lib/i18n';
-import { DeliverableViewer } from './DeliverableViewer';
+import {ConsultantReview} from './ConsultantReview';
 import { KamonMark } from './KamonMark';
 
 interface AdminDashboardProps {
@@ -287,7 +288,6 @@ export function AdminDashboard({
   const [horizonIntakes, setHorizonIntakes] = useState<HorizonIntakeRecord[]>([]);
   const [partners, setPartners] = useState<PartnerApplicationRecord[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableRecord[]>([]);
-  const [updatingDeliverableId, setUpdatingDeliverableId] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
@@ -326,15 +326,15 @@ export function AdminDashboard({
 
   // Automated Deliverable Generation State (inside Inspector Drawers)
   const [deliverableLang, setDeliverableLang] = useState<Lang>('en');
-  const [leadDeliverable, setLeadDeliverable] = useState<GeneratedDeliverableResult | null>(null);
+  const [leadDeliverableSource, setLeadDeliverable] = useState<{submissionId:string;result:GeneratedDeliverableResult} | null>(null);
   const [generatingLeadDeliverable, setGeneratingLeadDeliverable] = useState(false);
   const [leadDeliverableError, setLeadDeliverableError] = useState<string | null>(null);
 
-  const [posDeliverable, setPosDeliverable] = useState<GeneratedDeliverableResult | null>(null);
+  const [posDeliverableSource, setPosDeliverable] = useState<{submissionId:string;result:GeneratedDeliverableResult} | null>(null);
   const [generatingPosDeliverable, setGeneratingPosDeliverable] = useState(false);
   const [posDeliverableError, setPosDeliverableError] = useState<string | null>(null);
 
-  const [brickDeliverable, setBrickDeliverable] = useState<GeneratedDeliverableResult | null>(null);
+  const [brickDeliverableSource, setBrickDeliverable] = useState<{submissionId:string;result:GeneratedDeliverableResult} | null>(null);
   const [generatingBrickDeliverable, setGeneratingBrickDeliverable] = useState(false);
   const [brickDeliverableError, setBrickDeliverableError] = useState<string | null>(null);
 
@@ -948,24 +948,6 @@ export function AdminDashboard({
     }
   };
 
-  const handleDeliverableStatusUpdate = async (
-    record: DeliverableRecord,
-    nextStatus: DeliverableStatus
-  ) => {
-    setUpdatingDeliverableId(record.id);
-    const path = `deliverables/${record.id}`;
-    try {
-      await updateDoc(doc(db, 'deliverables', record.id), {
-        status: nextStatus,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, path);
-    } finally {
-      setUpdatingDeliverableId(null);
-    }
-  };
-
   const handleGenerateLeadDeliverable = async (lead: LaunchpadSubmissionRecord) => {
     setGeneratingLeadDeliverable(true);
     setLeadDeliverableError(null);
@@ -988,13 +970,14 @@ export function AdminDashboard({
         q7HelpAndMoney: lead.q7HelpAndMoney,
         q8Goal: lead.q8Goal,
       });
-      setLeadDeliverable(res);
+      setLeadDeliverable({submissionId:lead.id,result:res});
 
       const existingDeliv = findSavedDeliverable(lead.id, 'launchpad');
       if (existingDeliv) {
         try {
           await updateDoc(doc(db, 'deliverables', existingDeliv.id), {
-            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            deliverable: {...res.deliverable,...(existingDeliv.deliverable.consultantReview?
+              {consultantReview:existingDeliv.deliverable.consultantReview}:{})},
             lang: res.lang,
             status: 'draft' as const,
             updatedAt: serverTimestamp(),
@@ -1047,13 +1030,14 @@ export function AdminDashboard({
         q7AntiAvatarSelected: intake.q7AntiAvatarSelected,
         q7AntiAvatarOther: intake.q7AntiAvatarOther,
       });
-      setPosDeliverable(res);
+      setPosDeliverable({submissionId:intake.id,result:res});
 
       const existingDeliv = findSavedDeliverable(intake.id, 'positioning');
       if (existingDeliv) {
         try {
           await updateDoc(doc(db, 'deliverables', existingDeliv.id), {
-            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            deliverable: {...res.deliverable,...(existingDeliv.deliverable.consultantReview?
+              {consultantReview:existingDeliv.deliverable.consultantReview}:{})},
             lang: res.lang,
             status: 'draft' as const,
             updatedAt: serverTimestamp(),
@@ -1183,13 +1167,14 @@ export function AdminDashboard({
         });
       }
 
-      setBrickDeliverable(res);
+      setBrickDeliverable({submissionId:item.record.id,result:res});
 
       const existingDeliv = findSavedDeliverable(item.record.id, item.kind);
       if (existingDeliv) {
         try {
           await updateDoc(doc(db, 'deliverables', existingDeliv.id), {
-            deliverable: res.deliverable as unknown as Record<string, unknown>,
+            deliverable: {...res.deliverable,...(existingDeliv.deliverable.consultantReview?
+              {consultantReview:existingDeliv.deliverable.consultantReview}:{})},
             lang: res.lang,
             status: 'draft' as const,
             updatedAt: serverTimestamp(),
@@ -2410,6 +2395,7 @@ export function AdminDashboard({
               {/* Direct Automated Deliverable Builder & Persisted Deliverable Viewer */}
               {(() => {
                 const savedRecord = findSavedDeliverable(selectedLead.id, 'launchpad');
+                const leadDeliverable=leadDeliverableSource?.submissionId===selectedLead.id?leadDeliverableSource.result:null;
                 const displayedResult =
                   leadDeliverable || (savedRecord ? deliverableRecordToResult(savedRecord) : null);
 
@@ -2438,33 +2424,6 @@ export function AdminDashboard({
                         </h3>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {savedRecord && savedRecord.status !== 'released' && (
-                          <button
-                            type="button"
-                            disabled={updatingDeliverableId === savedRecord.id}
-                            onClick={() =>
-                              void handleDeliverableStatusUpdate(savedRecord, 'released')
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2B2F36] text-[#F4F1EA] text-xs font-mono hover:bg-[#1e2126] disabled:opacity-60"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            {updatingDeliverableId === savedRecord.id
-                              ? 'Releasing...'
-                              : 'Mark Released'}
-                          </button>
-                        )}
-                        {savedRecord && savedRecord.status === 'released' && (
-                          <button
-                            type="button"
-                            disabled={updatingDeliverableId === savedRecord.id}
-                            onClick={() =>
-                              void handleDeliverableStatusUpdate(savedRecord, 'draft')
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4CFC4] text-[#5A606B] text-xs font-mono hover:border-[#2B2F36] hover:text-[#2B2F36] disabled:opacity-60"
-                          >
-                            Revert to Draft
-                          </button>
-                        )}
                         <div className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA] font-mono text-xs">
                           <button
                             type="button"
@@ -2492,7 +2451,9 @@ export function AdminDashboard({
                         <button
                           type="button"
                           disabled={generatingLeadDeliverable}
-                          onClick={() => void handleGenerateLeadDeliverable(selectedLead)}
+                          onClick={() => {
+                            if(!displayedResult||window.confirm('Replace this version with a fresh draft? Save a copy first if you need to keep the current wording.'))void handleGenerateLeadDeliverable(selectedLead);
+                          }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-mono hover:bg-[#AF4C1F] disabled:opacity-60"
                         >
                           {generatingLeadDeliverable ? (
@@ -2514,14 +2475,16 @@ export function AdminDashboard({
                     )}
 
                     {displayedResult && (
-                      <DeliverableViewer
+                      <ConsultantReview
+                        key={selectedLead.id + ':' + (leadDeliverable?.generatedAt || 'stored')}
+                        generated={!!leadDeliverable}
                         result={displayedResult}
+                        record={savedRecord}
                         meta={{
                           fullName: selectedLead.fullName,
                           businessName: selectedLead.businessName,
                           email: selectedLead.email,
                         }}
-                        operator
                       />
                     )}
                   </div>
@@ -2745,6 +2708,7 @@ export function AdminDashboard({
               {/* Direct Automated Positioning Charter Generator & Persisted Deliverable Viewer */}
               {(() => {
                 const savedRecord = findSavedDeliverable(selectedPositioning.id, 'positioning');
+                const posDeliverable=posDeliverableSource?.submissionId===selectedPositioning.id?posDeliverableSource.result:null;
                 const displayedResult =
                   posDeliverable || (savedRecord ? deliverableRecordToResult(savedRecord) : null);
 
@@ -2769,37 +2733,10 @@ export function AdminDashboard({
                           )}
                         </div>
                         <h3 className="font-display text-sm font-bold text-[#2B2F36]">
-                          1-Page 01. Positioning Charter
+                          01. Positioning Workbook
                         </h3>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {savedRecord && savedRecord.status !== 'released' && (
-                          <button
-                            type="button"
-                            disabled={updatingDeliverableId === savedRecord.id}
-                            onClick={() =>
-                              void handleDeliverableStatusUpdate(savedRecord, 'released')
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2B2F36] text-[#F4F1EA] text-xs font-mono hover:bg-[#1e2126] disabled:opacity-60"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            {updatingDeliverableId === savedRecord.id
-                              ? 'Releasing...'
-                              : 'Mark Released'}
-                          </button>
-                        )}
-                        {savedRecord && savedRecord.status === 'released' && (
-                          <button
-                            type="button"
-                            disabled={updatingDeliverableId === savedRecord.id}
-                            onClick={() =>
-                              void handleDeliverableStatusUpdate(savedRecord, 'draft')
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4CFC4] text-[#5A606B] text-xs font-mono hover:border-[#2B2F36] hover:text-[#2B2F36] disabled:opacity-60"
-                          >
-                            Revert to Draft
-                          </button>
-                        )}
                         <div className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA] font-mono text-xs">
                           <button
                             type="button"
@@ -2827,7 +2764,9 @@ export function AdminDashboard({
                         <button
                           type="button"
                           disabled={generatingPosDeliverable}
-                          onClick={() => void handleGeneratePosDeliverable(selectedPositioning)}
+                          onClick={() => {
+                            if(!displayedResult||window.confirm('Replace this version with a fresh draft? Save a copy first if you need to keep the current wording.'))void handleGeneratePosDeliverable(selectedPositioning);
+                          }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-mono hover:bg-[#AF4C1F] disabled:opacity-60"
                         >
                           {generatingPosDeliverable ? (
@@ -2838,8 +2777,8 @@ export function AdminDashboard({
                           {generatingPosDeliverable
                             ? 'Generating...'
                             : displayedResult
-                            ? 'Regenerate Charter'
-                            : 'Generate Charter Now'}
+                            ? 'Regenerate workbook'
+                            : 'Generate workbook'}
                         </button>
                       </div>
                     </div>
@@ -2849,14 +2788,16 @@ export function AdminDashboard({
                     )}
 
                     {displayedResult && (
-                      <DeliverableViewer
+                      <ConsultantReview
+                        key={selectedPositioning.id + ':' + (posDeliverable?.generatedAt || 'stored')}
+                        generated={!!posDeliverable}
                         result={displayedResult}
+                        record={savedRecord}
                         meta={{
                           fullName: selectedPositioning.fullName,
                           businessName: selectedPositioning.businessName,
                           email: selectedPositioning.email,
                         }}
-                        operator
                       />
                     )}
                   </div>
@@ -2865,7 +2806,7 @@ export function AdminDashboard({
 
               <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-4">
                 <p className="font-mono text-[11px] uppercase text-[#C85A28]">
-                  Q1 · Core Focus (Highest Profit, Lowest Headache)
+                  Q1 · Vision and preferred work
                 </p>
                 <p className="text-sm text-[#2B2F36] mt-1.5 whitespace-pre-wrap">
                   {selectedPositioning.q1CoreFocus}
@@ -2874,7 +2815,7 @@ export function AdminDashboard({
 
               <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-4">
                 <p className="font-mono text-[11px] uppercase text-[#C85A28]">
-                  Q2 · Commodity Trap
+                  Q2 · Service boundaries
                 </p>
                 <p className="text-sm text-[#2B2F36] mt-1.5 whitespace-pre-wrap">
                   {selectedPositioning.q2CommodityTrap}
@@ -2883,22 +2824,22 @@ export function AdminDashboard({
 
               <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-4 space-y-3">
                 <p className="font-mono text-[11px] uppercase text-[#C85A28]">
-                  Q3 · Ideal Buyer Profile(s)
+                  Q3 · Buyer priority and roles
                 </p>
                 {selectedPositioning.q3BuyerProfiles.map((b, idx) => (
                   <div
                     key={idx}
                     className="p-3 bg-[#F4F1EA] border border-[#D4CFC4] text-xs space-y-1"
                   >
-                    <p className="font-mono font-semibold text-[#2B2F36]">Buyer Type 0{idx + 1}</p>
+                    <p className="font-mono font-semibold text-[#2B2F36]">{['Primary','Secondary','Occasional'][idx]} buyer</p>
                     <p>
-                      <strong>Writes Check:</strong> {b.whoWritesCheck}
+                      <strong>Payer</strong> · {b.whoWritesCheck}
                     </p>
                     <p>
-                      <strong>Trigger:</strong> {b.trigger}
+                      <strong>Trigger</strong> · {b.trigger}
                     </p>
                     <p>
-                      <strong>Why High-Profit / Low-Stress:</strong> {b.whyHighProfit}
+                      <strong>Fit, economics and preferences</strong> · {b.whyHighProfit}
                     </p>
                   </div>
                 ))}
@@ -2920,7 +2861,7 @@ export function AdminDashboard({
 
               <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-4">
                 <p className="font-mono text-[11px] uppercase text-[#C85A28]">
-                  Q5 · 10/10 Dream State
+                  Q5 · Desired customer outcome
                 </p>
                 <p className="text-sm text-[#2B2F36] mt-1.5 whitespace-pre-wrap">
                   {selectedPositioning.q5DreamState}
@@ -2929,7 +2870,7 @@ export function AdminDashboard({
 
               <div className="bg-[#FAF8F4] border border-[#D4CFC4] p-4">
                 <p className="font-mono text-[11px] uppercase text-[#C85A28]">
-                  Q6 · Non-Negotiable Signature Standard
+                  Q6 · Standard and supporting evidence
                 </p>
                 <p className="text-sm text-[#2B2F36] mt-1.5 whitespace-pre-wrap">
                   {selectedPositioning.q6SignatureStandard}
@@ -2938,7 +2879,7 @@ export function AdminDashboard({
 
               <div className="bg-[#FAF8F4] border border-[#C85A28] p-4 space-y-1.5">
                 <p className="font-mono text-[11px] uppercase text-[#C85A28]">
-                  Q7 · Anti-Avatar Red Flags
+                  Q7 · Conditions to review
                 </p>
                 <p className="text-sm text-[#2B2F36]">
                   {selectedPositioning.q7AntiAvatarSelected.join(' · ') || 'None selected'}
@@ -2959,7 +2900,7 @@ export function AdminDashboard({
                   value={positioningNotesDraft}
                   onChange={(e) => setPositioningNotesDraft(e.target.value)}
                   maxLength={2000}
-                  placeholder="Flag positioning gaps or assumptions to verify on the charter review call..."
+                  placeholder="Flag positioning gaps or assumptions to verify on the workbook review..."
                   className="w-full px-3 py-2 bg-[#F4F1EA] border border-[#D4CFC4] text-xs outline-none"
                 />
                 <button
@@ -2999,7 +2940,7 @@ export function AdminDashboard({
 
           const deliverableTitle =
             kind === 'menu'
-              ? '1-Page 02. Menu Tiered Service Sheet'
+              ? '02. Service menu and private workbook'
               : kind === 'journey'
               ? '1-Page 03. Journey Blueprint & Client Map'
               : kind === 'systems'
@@ -3012,7 +2953,7 @@ export function AdminDashboard({
               ? '1-Page 07. Protection Risk Audit & Partner Handoff Plan'
               : kind === 'scorecard'
               ? `1-Page 08. Scorecard (${selectedBrick.record.operatorMode})`
-              : '1-Page Horizon 12-Month Capacity Roadmap & Alumni Close';
+              : '12-month delegation, hiring and independence plan';
 
           const copyPromptText =
             kind === 'menu'
@@ -3067,22 +3008,7 @@ export function AdminDashboard({
 
           const qaRows: { label: string; value: string }[] =
             selectedBrick.kind === 'menu'
-              ? [
-                  { label: 'Q1 · Top Repeatable Services', value: selectedBrick.record.q1KeepServices },
-                  { label: 'Q2 · 80/20 Commodity Kill List', value: selectedBrick.record.q2KillList },
-                  {
-                    label: 'Q3 · Good / Better / Best Tier Ideas',
-                    value: selectedBrick.record.q3TierIdeas,
-                  },
-                  {
-                    label: 'Q4 · Scope-Creep Fences',
-                    value: selectedBrick.record.q4ScopeCreepFences,
-                  },
-                  {
-                    label: 'Q5 · High-Ticket Decoy & Recurring Offer',
-                    value: selectedBrick.record.q5DecoyAndRecurring,
-                  },
-                ]
+              ? menuReviewRows(selectedBrick.record)
               : selectedBrick.kind === 'journey'
               ? [
                   {
@@ -3223,22 +3149,24 @@ export function AdminDashboard({
                     value: selectedBrick.record.q2TwelveMonthGoal,
                   },
                   {
-                    label: 'Q3 · Next Role to Hire',
+                    label: 'Q3 · Hiring readiness',
                     value: selectedBrick.record.q3NextHireRole,
                   },
                   {
-                    label: 'Q4 · Delegation & Bottleneck Blockers',
+                    label: 'Q4 · Delegation readiness',
                     value: selectedBrick.record.q4DelegationBlockers,
                   },
                   {
-                    label: 'Q5 · Local Peers & Partners Who Need Sorted',
-                    value: selectedBrick.record.q5PeerReferralNetwork,
+                    label: selectedBrick.record.q5PeerReferralNetwork.startsWith(horizonPrefix)?'Q5 · Independence test':'Q5 · Prior referral notes (private)',
+                    value: selectedBrick.record.q5PeerReferralNetwork.replace(/^SV-H2 /,''),
                   },
                 ];
 
           const savedRecord = findSavedDeliverable(record.id, kind);
-          const displayedResult =
+          const brickDeliverable=brickDeliverableSource?.submissionId===record.id?brickDeliverableSource.result:null;
+                const displayedResult =
             brickDeliverable || (savedRecord ? deliverableRecordToResult(savedRecord) : null);
+
 
           return (
             <div
@@ -3345,7 +3273,7 @@ export function AdminDashboard({
                     </div>
                   </div>
 
-                  {/* Saved Deliverable Viewer + Mark Released Controls */}
+                  {/* Saved deliverable and private review */}
                   <div className="bg-[#FAF8F4] border border-[#C85A28] p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3 no-print">
                       <div>
@@ -3370,33 +3298,6 @@ export function AdminDashboard({
                         </h3>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {savedRecord && savedRecord.status !== 'released' && (
-                          <button
-                            type="button"
-                            disabled={updatingDeliverableId === savedRecord.id}
-                            onClick={() =>
-                              void handleDeliverableStatusUpdate(savedRecord, 'released')
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2B2F36] text-[#F4F1EA] text-xs font-mono hover:bg-[#1e2126] disabled:opacity-60"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            {updatingDeliverableId === savedRecord.id
-                              ? 'Releasing...'
-                              : 'Mark Released'}
-                          </button>
-                        )}
-                        {savedRecord && savedRecord.status === 'released' && (
-                          <button
-                            type="button"
-                            disabled={updatingDeliverableId === savedRecord.id}
-                            onClick={() =>
-                              void handleDeliverableStatusUpdate(savedRecord, 'draft')
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4CFC4] text-[#5A606B] text-xs font-mono hover:border-[#2B2F36] hover:text-[#2B2F36] disabled:opacity-60"
-                          >
-                            Revert to Draft
-                          </button>
-                        )}
                         <div className="inline-flex border border-[#D4CFC4] bg-[#F4F1EA] font-mono text-xs">
                           <button
                             type="button"
@@ -3424,7 +3325,9 @@ export function AdminDashboard({
                         <button
                           type="button"
                           disabled={generatingBrickDeliverable}
-                          onClick={() => void handleGenerateBrickDeliverable(selectedBrick)}
+                          onClick={() => {
+                            if(!displayedResult||window.confirm('Replace this version with a fresh draft? Save a copy first if you need to keep the current wording.'))void handleGenerateBrickDeliverable(selectedBrick);
+                          }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C85A28] text-[#FAF8F4] text-xs font-mono hover:bg-[#AF4C1F] disabled:opacity-60"
                         >
                           {generatingBrickDeliverable ? (
@@ -3446,14 +3349,16 @@ export function AdminDashboard({
                     )}
 
                     {displayedResult && (
-                      <DeliverableViewer
+                      <ConsultantReview
+                        key={record.id + ':' + (brickDeliverable?.generatedAt || 'stored')}
+                        generated={!!brickDeliverable}
                         result={displayedResult}
+                        record={savedRecord}
                         meta={{
                           fullName: record.fullName,
                           businessName: record.businessName,
                           email: record.email,
                         }}
-                        operator
                       />
                     )}
                   </div>

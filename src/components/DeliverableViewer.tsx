@@ -1,6 +1,12 @@
+import {ownerPage} from '../lib/ownerDocuments';
+import {pagesHtml} from '../lib/positioningDocuments';
+import {saveFile,printFile} from '../lib/print';
+import {MenuWorkbook,type SaveMenu} from './MenuWorkbook';
+import { PositioningBook } from './PositioningBook';
 import { useState } from 'react';
 import { Check, Copy, Download, Eye, EyeOff, Mail, Printer } from 'lucide-react';
 import {
+  customerJourney,
   buildClientDeliveryEmail,
   buildStandaloneDeliverableHtml,
   evidenceLines,
@@ -18,12 +24,18 @@ interface DeliverableViewerProps {
     email?: string;
   };
   operator?: boolean;
+  onSaveMenu?: SaveMenu;
+  menuReleased?: boolean;
+  reviewed?:boolean;
+  menuReady?:boolean;
+  onMenuEdit?:()=>void;
+  menuEditorKey?: string;
 }
 
 export function DeliverableViewer({
   result,
   meta,
-  operator = false,
+  operator = false, reviewed=operator, menuReady,onMenuEdit,onSaveMenu, menuReleased, menuEditorKey,
 }: DeliverableViewerProps) {
   const isEs = result.lang === 'es';
   const labels = launchpadLabels(isEs);
@@ -43,6 +55,9 @@ export function DeliverableViewer({
     : ['Verify figures and assumptions against the intake.', 'Confirm an owner and next step before release.'];
   const [copiedEmail, setCopiedEmail] = useState(false);
 
+  const ownerReport=result.kind==='protection'||result.kind==='scorecard'||result.kind==='horizon'?ownerPage(result):null;
+  const customer=result.kind==='journey'?customerJourney(result.deliverable.whatToExpectMap,isEs):null;
+  const customerFile=()=>customer?pagesHtml([customer.page],customer.page.title,isEs,meta.businessName,!reviewed,true):'';
   const emailPkg = buildClientDeliveryEmail(result, meta);
   const generatedDate = new Date(result.generatedAt).toLocaleDateString(
     isEs ? 'es-US' : 'en-US',
@@ -53,8 +68,19 @@ export function DeliverableViewer({
     }
   );
 
+  if (result.kind==='menu' && 'menuBook' in result.deliverable) {
+    return <MenuWorkbook key={menuEditorKey || result.generatedAt} initial={result.deliverable.menuBook} business={meta.businessName}
+      es={isEs} operator={operator} ready={menuReady} onEdit={onMenuEdit} released={menuReleased} onSave={onSaveMenu}/>;
+  }
+
+  if (result.kind === 'positioning' && 'workbook' in result.deliverable) {
+    return <PositioningBook key={result.generatedAt} workbook={result.deliverable.workbook}
+      es={isEs} business={meta.businessName} preview={!reviewed} operator={operator}
+      email={operator&&reviewed ? emailPkg : undefined} />;
+  }
+
   const handleDownloadHtml = () => {
-    const { filename, html } = buildStandaloneDeliverableHtml(result, meta, !operator);
+    const { filename, html } = buildStandaloneDeliverableHtml(result, meta, !reviewed);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -97,7 +123,7 @@ export function DeliverableViewer({
             {isEs ? 'Descargar Hoja' : 'Download Sheet'}
           </button>
 
-          {operator && <>
+          {operator && reviewed && <>
           <button
             type="button"
             onClick={() => void handleCopyEmail()}
@@ -145,7 +171,7 @@ export function DeliverableViewer({
 
       {/* Printable 1-Page Architectural Operational Asset */}
       <article data-kind={result.kind} className="print-brief-surface bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-8 space-y-6 text-left">
-        {!operator && <p className="text-xs font-mono uppercase text-burnt-hover">{isEs ? 'Borrador para revisión' : 'Draft for review'}</p>}
+        {!reviewed && <p className="text-xs font-mono uppercase text-burnt-hover">{isEs ? 'Borrador para revisión' : 'Draft for review'}</p>}
         {/* Document Header */}
         <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b-2 border-[#2B2F36]">
           <div className="space-y-1.5">
@@ -348,7 +374,7 @@ export function DeliverableViewer({
         )}
 
         {/* 01. POSITIONING DELIVERABLE BODY */}
-        {result.kind === 'positioning' && (
+        {result.kind === 'positioning' && !('workbook' in result.deliverable) && (
           <div className="space-y-6">
             {/* Specialist Identity & Signature Standard */}
             <section className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-3">
@@ -478,7 +504,7 @@ export function DeliverableViewer({
         )}
 
         {/* 02. MENU DELIVERABLE BODY */}
-        {result.kind === 'menu' && (
+        {result.kind === 'menu' && !('menuBook' in result.deliverable) && (
           <div className="space-y-6">
             {/* Good / Better / Best Fixed-Scope Tiers */}
             <section className="space-y-3">
@@ -533,7 +559,7 @@ export function DeliverableViewer({
 
             {/* Bespoke Decoy Anchor + Recurring Offer */}
             <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-2.5">
+              {operator && <div className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-2.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                     {isEs
@@ -550,7 +576,7 @@ export function DeliverableViewer({
                 <p className="text-xs text-[#E8E3D8]/90 leading-relaxed">
                   {result.deliverable.bespokeDecoyAnchor.positioningNote}
                 </p>
-              </div>
+              </div>}
 
               <div className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-2.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -576,8 +602,8 @@ export function DeliverableViewer({
             <section className="p-5 bg-[#F4F1EA] border border-[#C85A28] space-y-2.5">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                 {isEs
-                  ? '04 · Lista de Eliminación 80/20 (Trabajos de Bajo Margen Eliminados)'
-                  : '04 · 80/20 Commodity Kill List (Officially Eliminated)'}
+                  ? '04 · Propuestas para revisión del dueño'
+                  : '04 · Proposals for owner review'}
               </p>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#5A606B] leading-relaxed">
                 {result.deliverable.commodityKillList.map((item, idx) => (
@@ -671,7 +697,7 @@ export function DeliverableViewer({
             <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-1.5">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                  {isEs ? '01A · Piso Mínimo de Salida' : '01A · Walk-Away Minimum Floor'}
+                  {isEs ? '01A · Mínimo de servicio' : '01A · Service minimum'}
                 </p>
                 <p className="text-sm font-semibold text-[#FAF8F4] leading-relaxed">
                   {result.deliverable.walkAwayMinimumFloor}
@@ -680,8 +706,8 @@ export function DeliverableViewer({
               <div className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-1.5">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                   {isEs
-                    ? '01B · Regla de Anticipo y Saldo Final'
-                    : '01B · Deposit & Final Balance Rule'}
+                    ? '01B · Condiciones de pago'
+                    : '01B · Payment terms'}
                 </p>
                 <p className="text-xs sm:text-sm font-medium text-[#2B2F36] leading-relaxed">
                   {result.deliverable.depositAndPaymentRule}
@@ -744,9 +770,10 @@ export function DeliverableViewer({
             <section className="space-y-3">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                 {isEs
-                  ? '03 · Multiplicadores de Complejidad (Recargos Automáticos)'
-                  : '03 · Complexity Multipliers (Automatic Surcharges)'}
+                  ? '03 · Cambios por complejidad'
+                  : '03 · Complexity adjustments'}
               </p>
+              {!result.deliverable.complexityMultipliers.length&&<p>{isEs?'Sin ajustes documentados.':'No documented adjustments.'}</p>}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {result.deliverable.complexityMultipliers.map((mult, idx) => (
                   <div
@@ -769,8 +796,8 @@ export function DeliverableViewer({
             <section className="p-5 bg-[#FAF8F4] border border-[#2B2F36] space-y-1.5">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
                 {isEs
-                  ? '04 · Guion de Cotización Rápida (Sin Desglose por Hora)'
-                  : '04 · Quick-Quote Flat-Rate Script (Zero Hourly Haggling)'}
+                  ? '04 · Guion de cotización'
+                  : '04 · Quoting script'}
               </p>
               <p className="text-xs sm:text-sm text-[#2B2F36] italic leading-relaxed">
                 &ldquo;{result.deliverable.quickQuoteScript}&rdquo;
@@ -823,7 +850,16 @@ export function DeliverableViewer({
               </div>
             </section>
 
-            {/* Client-Facing "What to Expect" Map */}
+            {customer&&<section className="sv-book no-print p-4">
+              <p>{isEs?'El documento completo es privado. Revisa esta guía antes de compartirla.':'Keep the full document private. Review this guide before sharing it.'}</p>
+              <div className="sv-actions">
+                <button type="button" onClick={()=>saveFile('customer-guide.html',customerFile())}>{isEs?'Descargar solo la guía para el cliente':'Download customer guide only'}</button>
+                <button type="button" onClick={()=>printFile(customerFile())}>{isEs?'Imprimir guía':'Print customer guide'}</button>
+              </div>
+              <details><summary>{isEs?'Texto para el cliente':'Customer email text'}</summary>
+                <textarea className="w-full" aria-label={isEs?'Correo del cliente':'Customer email'} value={customer.text} rows={8} readOnly/>
+              </details>
+            </section>}
             <section className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-4">
               <div className="space-y-1.5">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
@@ -904,8 +940,8 @@ export function DeliverableViewer({
             <section className="space-y-2.5">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
                 {isEs
-                  ? '02 · Manual Consultivo de Ventas en 4 Fases (Hacia el Anticipo)'
-                  : '02 · 4-Phase Consultative Sales Playbook (Calm Path to Paid Deposit)'}
+                  ? '02 · Manual Consultivo de Ventas en 4 Fases'
+                  : '02 · 4-Phase Consultative Sales Playbook'}
               </p>
               <div className="border border-[#2B2F36] overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
@@ -941,12 +977,12 @@ export function DeliverableViewer({
               </div>
             </section>
 
-            {/* Price Objection Counter Cards */}
+            {/* Responses to concerns */}
             <section className="space-y-3">
               <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
                 {isEs
-                  ? '03 · Tarjetas Anti-Objeciones de Precio (Firmes · Cero Descuentos)'
-                  : '03 · Price Objection Counter Cards (Firm · Zero Discounting)'}
+                  ? '03 · Respuestas a dudas'
+                  : '03 · Responses to concerns'}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {result.deliverable.objectionCounterCards.map((card, idx) => (
@@ -964,7 +1000,7 @@ export function DeliverableViewer({
                     </div>
                     <p className="text-[11px] text-[#E8E3D8]/85 pt-2.5 border-t border-[#F4F1EA]/20 leading-relaxed">
                       <strong className="font-mono text-[#C85A28] uppercase">
-                        {isEs ? 'Giro al Anticipo: ' : 'Pivot to Deposit: '}
+                        {isEs ? 'Siguiente paso: ' : 'Next step: '}
                       </strong>
                       {card.pivotToDeposit}
                     </p>
@@ -976,316 +1012,13 @@ export function DeliverableViewer({
         )}
 
         {/* 07. PROTECTION DELIVERABLE BODY */}
-        {result.kind === 'protection' && (
-          <div className="space-y-6">
-            {/* Entity & Profit First Banking Separation Checklist */}
-            <section className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-3">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs
-                  ? '01 · Lista de Entidad Legal y Separación Bancaria (Profit First)'
-                  : '01 · Entity & Profit First Banking Separation Checklist'}
-              </p>
-              <ul className="space-y-2 text-xs text-[#2B2F36] leading-relaxed">
-                {result.deliverable.entityAndBankingChecklist.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span className="font-mono text-[#C85A28] shrink-0">[ ]</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {/* Insurance and contract questions */}
-            <section className="space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs
-                  ? '02 · Preguntas sobre seguros y contratos'
-                  : '02 · Insurance and contract questions'}
-              </p>
-              <div className="border border-[#C85A28] overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-[#E8E3D8] border-b border-[#C85A28] font-mono text-[11px] uppercase text-[#2B2F36]">
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Área de Riesgo' : 'Risk Area'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Brecha Detectada' : 'Point to check'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Acción Inmediata' : 'Immediate Action'}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#D4CFC4] bg-[#FAF8F4]">
-                    {result.deliverable.insuranceAndContractAudit.map((row, idx) => (
-                      <tr key={idx}>
-                        <td className="py-3 px-3 font-semibold text-[#C85A28] align-top">
-                          {row.riskArea}
-                        </td>
-                        <td className="py-3 px-3 text-[#5A606B] align-top leading-relaxed">
-                          {row.currentGap}
-                        </td>
-                        <td className="py-3 px-3 text-[#2B2F36] align-top leading-relaxed">
-                          {row.immediateAction}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            {/* VIP Local Partner Handoff Plan (5 Vetted Nodes) */}
-            <section className="space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
-                {isEs
-                  ? '03 · Especialistas que puedes consultar'
-                  : '03 · Specialists to consider'}
-              </p>
-              <div className="border border-[#2B2F36] overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-[#E8E3D8] border-b border-[#2B2F36] font-mono text-[11px] uppercase text-[#2B2F36]">
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Especialista' : 'Specialist'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Prioridad' : 'Priority'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Motivo de Introducción' : 'Trigger Reason'}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#D4CFC4] bg-[#FAF8F4]">
-                    {result.deliverable.vipPartnerHandoffPlan.map((node, idx) => (
-                      <tr key={idx}>
-                        <td className="py-3 px-3 font-semibold text-[#2B2F36] align-top">
-                          {node.partnerNode}
-                        </td>
-                        <td className="py-3 px-3 font-mono text-[#C85A28] align-top whitespace-nowrap">
-                          {node.priority}
-                        </td>
-                        <td className="py-3 px-3 text-[#5A606B] align-top leading-relaxed">
-                          {node.triggerReason}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            {/* Marketing Gate Reminder */}
-            <section className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-1.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs
-                  ? '04 · Regla de Activación de Marketing (Margen Interno Primero)'
-                  : '04 · Marketing Activation Gate (Internal Margin First)'}
-              </p>
-              <p className="text-xs sm:text-sm text-[#FAF8F4] leading-relaxed">
-                {result.deliverable.marketingGateReminder}
-              </p>
-            </section>
-          </div>
-        )}
-
-        {/* 08. SCORECARD DELIVERABLE BODY (ADAPTIVE) */}
-        {result.kind === 'scorecard' && (
-          <div className="space-y-6">
-            {/* Adaptive Mode Header Banner */}
-            <section className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                  {result.deliverable.scorecardMode === 'Multi-Crew Shop'
-                    ? isEs
-                      ? 'Modo Adaptativo · Taller Multi-Cuadrilla (Tablero 3 Lentes)'
-                      : 'Adaptive Mode · Multi-Crew / Trade Shop (3-Lens Scorecard)'
-                    : isEs
-                    ? 'Modo Adaptativo · Operador Independiente (Pulso Semanal 15 Min)'
-                    : 'Adaptive Mode · Solo Operator (15-Minute Weekly Solo Pulse)'}
-                </p>
-                <span className="font-mono text-[11px] px-2.5 py-0.5 border border-[#C85A28] text-[#FAF8F4]">
-                  {result.deliverable.scorecardMode}
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-[#E8E3D8] leading-relaxed">
-                {result.deliverable.weeklyCadenceSummary}
-              </p>
-            </section>
-
-            {/* Adaptive Metrics Table */}
-            <section className="space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
-                {result.deliverable.scorecardMode === 'Multi-Crew Shop'
-                  ? isEs
-                    ? '01 · Tablero Financiero de 3 Lentes (Caja · Margen · Utilización)'
-                    : '01 · 3-Lens Adaptive Financial Scorecard (Cash · Job Margin · Crew Utilization)'
-                  : isEs
-                  ? '01 · Pulso Semanal de 15 Minutos (Métricas Esenciales)'
-                  : '01 · 15-Minute Weekly Solo Pulse Metrics'}
-              </p>
-              <div className="border border-[#2B2F36] overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-[#E8E3D8] border-b border-[#2B2F36] font-mono text-[11px] uppercase text-[#2B2F36]">
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Lente' : 'Lens'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Métrica' : 'Metric'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Meta' : 'Target'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Fuente' : 'Data Source'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Acción Correctiva' : 'Red-Zone Action'}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#D4CFC4] bg-[#FAF8F4]">
-                    {result.deliverable.metrics.map((metric, idx) => (
-                      <tr key={idx}>
-                        <td className="py-3 px-3 font-mono text-[#C85A28] align-top whitespace-nowrap">
-                          {metric.lens}
-                        </td>
-                        <td className="py-3 px-3 font-semibold text-[#2B2F36] align-top">
-                          {metric.metricName}
-                        </td>
-                        <td className="py-3 px-3 font-mono text-[#2B2F36] align-top whitespace-nowrap">
-                          {metric.targetBenchmark}
-                        </td>
-                        <td className="py-3 px-3 text-[#5A606B] align-top leading-relaxed">
-                          {metric.dataSource}
-                        </td>
-                        <td className="py-3 px-3 text-[#2B2F36] align-top leading-relaxed">
-                          {metric.actionTrigger}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            {/* QBO / CPA Handoff Spec */}
-            <section className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {result.deliverable.scorecardMode === 'Multi-Crew Shop'
-                  ? isEs
-                    ? '02 · Especificación QuickBooks Online y Entrega a Contador (CPA)'
-                    : '02 · QuickBooks Online & CPA Handoff Spec'
-                  : isEs
-                  ? '02 · Rutina Ligera de Registro y Entrega a Contador (CPA)'
-                  : '02 · Weekly Ledger & CPA Prep Spec'}
-              </p>
-              <p className="text-xs sm:text-sm text-[#2B2F36] leading-relaxed">
-                {result.deliverable.qboAndCpaHandoffSpec}
-              </p>
-            </section>
-          </div>
-        )}
-
-        {/* HORIZON DELIVERABLE BODY */}
-        {result.kind === 'horizon' && (
-          <div className="space-y-6">
-            {/* 12-Month North Star */}
-            <section className="p-5 bg-[#2B2F36] text-[#F4F1EA] space-y-1.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs ? '01 · Meta Norte a 12 Meses (Graduación)' : '01 · 12-Month Graduation North Star'}
-              </p>
-              <p className="text-sm sm:text-base font-semibold text-[#FAF8F4] leading-relaxed">
-                {result.deliverable.twelveMonthNorthStar}
-              </p>
-            </section>
-
-            {/* 12-Month Capacity & Hiring Trigger Roadmap */}
-            <section className="space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
-                {isEs
-                  ? '02 · Hoja de Ruta de Capacidad, Tarifas y Contratación (12 Meses)'
-                  : '02 · 12-Month Capacity & Hiring Trigger Roadmap (Raise Rates vs. Hire)'}
-              </p>
-              <div className="border border-[#2B2F36] overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-[#E8E3D8] border-b border-[#2B2F36] font-mono text-[11px] uppercase text-[#2B2F36]">
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Detonante de Ingreso / Capacidad' : 'Revenue / Utilization Trigger'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Subir Tarifas vs. Contratar' : 'Raise Rates vs. Hire Action'}
-                      </th>
-                      <th className="py-2.5 px-3 font-medium">
-                        {isEs ? 'Rol o Cambio Operativo' : 'Target Role or Shift'}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#D4CFC4] bg-[#FAF8F4]">
-                    {result.deliverable.capacityAndHiringRoadmap.map((row, idx) => (
-                      <tr key={idx}>
-                        <td className="py-3 px-3 font-mono font-semibold text-[#C85A28] align-top">
-                          {row.triggerThreshold}
-                        </td>
-                        <td className="py-3 px-3 text-[#2B2F36] align-top leading-relaxed">
-                          {row.raiseRatesOrHireAction}
-                        </td>
-                        <td className="py-3 px-3 text-[#5A606B] align-top leading-relaxed">
-                          {row.targetRoleOrShift}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            {/* Questions for specialists + 3-Referral Reciprocity Loop */}
-            <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-5 bg-[#F4F1EA] border border-[#2B2F36] space-y-3">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-[#2B2F36]">
-                  {isEs
-                    ? '03 · Preguntas para especialistas'
-                    : '03 · Questions for specialists'}
-                </p>
-                <ul className="space-y-2 text-xs text-[#2B2F36] leading-relaxed">
-                  {result.deliverable.alumniVipPartnerAccess.map((item, idx) => (
-                    <li key={idx} className="flex gap-2">
-                      <span className="font-mono text-[#C85A28] shrink-0">+</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="p-5 bg-[#F4F1EA] border border-[#C85A28] space-y-3">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                  {isEs
-                    ? '04 · Ciclo de Reciprocidad (3 Referidos)'
-                    : '04 · 3-Referral Reciprocity Loop'}
-                </p>
-                <h4 className="font-display text-base font-bold text-[#2B2F36]">
-                  {result.deliverable.referralReciprocityPrompt.headline}
-                </h4>
-                <div className="p-3 bg-[#FAF8F4] border border-[#2B2F36] text-xs text-[#2B2F36] italic leading-relaxed">
-                  &ldquo;{result.deliverable.referralReciprocityPrompt.introMessageTemplate}&rdquo;
-                </div>
-                <ul className="space-y-1 text-xs text-[#5A606B]">
-                  {result.deliverable.referralReciprocityPrompt.idealPeers.map((peer, idx) => (
-                    <li key={idx} className="flex gap-2">
-                      <span className="font-mono text-[#C85A28] shrink-0">—</span>
-                      <span>{peer}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          </div>
-        )}
+        {ownerReport&&<div className="sv-book p-5">
+          <p>{ownerReport.intro}</p>
+          {ownerReport.tables.map((table,i)=><section key={i}>
+            <h4>{table.title}</h4>
+            <dl>{table.rows.map(([label,value],j)=><div key={j}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          </section>)}
+        </div>}
 
         {/* Optional Internal Consultant QA Box */}
         {operator && showQa && (

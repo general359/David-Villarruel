@@ -18,98 +18,68 @@ const PROTECTION_CONFIG: BrickIntakeConfig = {
   blockKickerEs: 'Bloque 4: Propiedad · Protección en Paralelo',
   titleEn: '07. Protection',
   titleEs: '07. Protección',
-  introEn:
-    'Describe how you handle accounts, insurance and contracts. We’ll prepare a checklist and questions to review with an attorney, accountant or broker. Leave out account and policy numbers.',
-  introEs:
-    'Describe cómo manejas tus cuentas, seguros y contratos. Prepararemos una lista y preguntas para revisar con tu abogado, contador o agente de seguros. Omite números de cuenta y de póliza.',
-  submitLabelEn: 'Save answers and build my checklist',
-  submitLabelEs: 'Guardar respuestas y preparar mi lista',
-  generatingLabelEn: 'Preparing your checklist and questions for specialists…',
-  generatingLabelEs: 'Preparando tu lista y las preguntas para especialistas…',
+  introEn: "Identify questions for a qualified specialist. This worksheet cannot certify compliance or coverage. No introductions or document sharing happen here.",
+  introEs: "Define preguntas para un especialista. Esta hoja no certifica el cumplimiento ni la cobertura. Aquí no se hacen presentaciones ni se comparten documentos.",
+  submitLabelEn: 'Send for review',
+  submitLabelEs: 'Enviar para revisión',
+  generatingLabelEn: 'Preparing a draft…',
+  generatingLabelEs: 'Preparando un borrador…',
   lockedBannerEn: '07. Protection Intake Locked In',
   lockedBannerEs: '07. Protección Guardado',
-  successHeadlineEn: 'Your draft checklist is ready to review.',
-  successHeadlineEs: 'Ya puedes revisar el borrador de tu lista.',
-  successSubEn:
-    'Check each item against your records and decide which specialist to contact first.',
-  successSubEs:
-    'Compara cada punto con tus documentos y decide con qué especialista hablar primero.',
+  successHeadlineEn: 'Draft for review',
+  successHeadlineEs: 'Borrador para revisión',
+  successSubEn: 'Confirm the details with the owner before sharing.',
+  successSubEs: 'Confirma los detalles con el dueño antes de compartir.',
   questions: [
     {
       field: 'q1EntityStructure',
-      kickerEn: 'Q1 · Business Entity & Registration',
-      kickerEs: 'P1 · Entidad Legal y Registro',
-      questionEn:
-        'How is your business legally set up right now (sole proprietor under personal SSN, single-member LLC, S-Corp, DBA, or still informal)?',
-      questionEs:
-        '¿Cómo está constituido legalmente tu negocio hoy (persona física/sole proprietor, LLC, S-Corp, nombre comercial o todavía informal)?',
-      placeholderEn:
-        'e.g., Operating as a sole proprietor using my personal name and SSN, or formed an LLC two years ago online but never signed an operating agreement or looked at S-Corp election.',
-      placeholderEs:
-        'Ej.: Opero como persona física sin LLC, o registré una LLC en línea pero no tengo acuerdo operativo ni revisión fiscal de S-Corp.',
-      errorEn: 'Share your current business entity setup.',
-      errorEs: 'Indica cómo está constituido tu negocio actualmente.',
+      kickerEn: "Q1 · Business structure", kickerEs: "P1 · Estructura del negocio",
+      questionEn: "How is the business set up? What is still unclear about who can sign or make commitments?",
+      questionEs: "¿Cómo está organizado el negocio? ¿Qué dudas hay sobre quién puede firmar o asumir compromisos?",
+      placeholderEn: 'Short notes are fine. Mark what needs confirmation.',
+      placeholderEs: 'Bastan notas breves. Marca lo que falta confirmar.',
+      errorEn: "Add a short answer about business structure.",
+      errorEs: "Escribe una respuesta breve sobre estructura del negocio.",
     },
     {
       field: 'q2BankingSeparation',
-      kickerEn: 'Q2 · Banking Separation & Tax Reserves',
-      kickerEs: 'P2 · Separación Bancaria y Reserva de Impuestos',
-      questionEn:
-        'Are personal and business bank accounts / cards 100% separated today, and do you automatically set aside tax and owner-pay reserves?',
-      questionEs:
-        '¿Están 100% separadas hoy tus cuentas y tarjetas personales de las del negocio, y apartas automáticamente reservas de impuestos y pago de dueño?',
-      placeholderEn:
-        'e.g., Everything lands in one checking account and I pay groceries and job materials off the same debit card—taxes always sneak up on me in April.',
-      placeholderEs:
-        'Ej.: Todo entra a la misma cuenta personal y pago materiales y gastos de casa con la misma tarjeta—los impuestos siempre me toman por sorpresa.',
-      errorEn: 'Describe how your business and personal banking are currently handled.',
-      errorEs: 'Describe cómo manejas hoy tus cuentas bancarias personales y del negocio.',
+      kickerEn: "Q2 · Money and records", kickerEs: "P2 · Dinero y registros",
+      questionEn: "How do you separate business spending and keep records? Leave out account numbers.",
+      questionEs: "¿Cómo separas gastos y guardas registros? Omite números de cuenta.",
+      placeholderEn: 'Short notes are fine. Mark what needs confirmation.',
+      placeholderEs: 'Bastan notas breves. Marca lo que falta confirmar.',
+      errorEn: "Add a short answer about money and records.",
+      errorEs: "Escribe una respuesta breve sobre dinero y registros.",
     },
     {
       field: 'q3InsuranceCoverage',
-      kickerEn: 'Q3 · Commercial Insurance Coverage',
-      kickerEs: 'P3 · Cobertura de Seguros Comerciales',
-      questionEn:
-        'What commercial insurance policies do you currently carry (General Liability, Liquor Liability, E&O, Commercial Auto, Workers Comp)—and what venues or clients ask for COIs?',
-      questionEs:
-        '¿Qué pólizas comerciales tienes hoy (Responsabilidad Civil GL, Licor, Errores y Omisiones, Auto Comercial, Compensación de Trabajadores) y qué clientes te piden certificado COI?',
-      placeholderEn:
-        'e.g., Only personal auto insurance and a basic $1M GL policy—no Liquor Liability yet, no commercial auto rider for my work van, and wedding venues keep asking for Additional Insured COIs.',
-      placeholderEs:
-        'Ej.: Solo seguro personal de auto y póliza básica GL—sin cobertura comercial para la camioneta ni certificados COI rápidos para salones o clientes corporativos.',
-      errorEn: 'List your current commercial insurance coverage and any known gaps.',
-      errorEs: 'Enumera tus seguros actuales y cualquier cobertura que te falte.',
-      highlightBorder: true,
+      kickerEn: "Q3 · Coverage questions", kickerEs: "P3 · Preguntas de cobertura",
+      questionEn: "What work do you need to confirm is covered? Mention changes in services or staffing without policy numbers.",
+      questionEs: "¿Qué trabajo necesitas confirmar que esté cubierto? Menciona cambios de servicios o personal sin números de póliza.",
+      placeholderEn: 'Short notes are fine. Mark what needs confirmation.',
+      placeholderEs: 'Bastan notas breves. Marca lo que falta confirmar.',
+      errorEn: "Add a short answer about coverage questions.",
+      errorEs: "Escribe una respuesta breve sobre preguntas de cobertura.",
     },
     {
       field: 'q4ContractsAndDeposits',
-      kickerEn: 'Q4 · Written Contracts, Scope & Deposit Protection',
-      kickerEs: 'P4 · Contratos Escritos, Alcance y Anticipos',
-      questionEn:
-        'Do clients sign a written service agreement before you lock their date—covering non-refundable deposits, scope fences, cancellation terms, and damage/liability waivers?',
-      questionEs:
-        '¿Firman tus clientes un contrato escrito antes de apartar fecha—cubriendo anticipo no reembolsable, límites de alcance, cancelaciones y deslinde de responsabilidad?',
-      placeholderEn:
-        'e.g., Handshake deals and Venmo deposits—or a copy-pasted template from Google that has never been reviewed by a local business attorney.',
-      placeholderEs:
-        'Ej.: Acuerdos verbales por mensaje y anticipos por transferencia, o una plantilla bajada de internet que nunca ha revisado un abogado comercial.',
-      errorEn: 'Describe your current written contract and deposit agreement setup.',
-      errorEs: 'Describe cómo manejas hoy tus contratos escritos y términos de anticipo.',
+      kickerEn: "Q4 · Written agreements", kickerEs: "P4 · Acuerdos escritos",
+      questionEn: "Where do scope, changes, payment or cancellations cause confusion? What is already in writing?",
+      questionEs: "¿Dónde hay dudas sobre alcance, cambios, pagos o cancelaciones? ¿Qué está por escrito?",
+      placeholderEn: 'Short notes are fine. Mark what needs confirmation.',
+      placeholderEs: 'Bastan notas breves. Marca lo que falta confirmar.',
+      errorEn: "Add a short answer about written agreements.",
+      errorEs: "Escribe una respuesta breve sobre acuerdos escritos.",
     },
     {
       field: 'q5NeededAdvisors',
-      kickerEn: 'Q5 · Vetted Local Advisors Still Needed',
-      kickerEs: 'P5 · Especialistas Locales Que Aún Necesitas',
-      questionEn:
-        'Which of our 5 vetted local partner roles do you still need warm introductions to (Business Attorney, Commercial Insurance Broker, CPA/Bookkeeper, Commercial Printer, Digital Marketer)?',
-      questionEs:
-        '¿Con cuáles de nuestros 5 aliados locales verificados necesitas presentación directa (Abogado de Negocios, Corredor de Seguros Comerciales, Contador/CPA, Imprenta Comercial, Marketing Digital)?',
-      placeholderEn:
-        'e.g., Need a Business Attorney for a solid client contract + LLC review, a Commercial Insurance Broker for GL/Liquor/Auto, and a CPA who understands service trades. Hold marketing until pricing is live.',
-      placeholderEs:
-        'Ej.: Necesito Abogado para contrato blindado y LLC, Corredor de Seguros Comerciales y Contador/CPA. Imprenta para tarjetas/uniformes pronto; marketing hasta cerrar precios.',
-      errorEn: 'List which vetted local advisors you still need.',
-      errorEs: 'Indica qué especialistas locales verificados necesitas todavía.',
+      kickerEn: "Q5 · Specialist questions", kickerEs: "P5 · Preguntas para especialistas",
+      questionEn: "What should a professional clarify first? State if you already have an advisor or need no introduction.",
+      questionEs: "¿Qué debe aclarar un profesional primero? Indica si ya tienes asesor o no necesitas presentación.",
+      placeholderEn: 'Short notes are fine. Mark what needs confirmation.',
+      placeholderEs: 'Bastan notas breves. Marca lo que falta confirmar.',
+      errorEn: "Add a short answer about specialist questions.",
+      errorEs: "Escribe una respuesta breve sobre preguntas para especialistas.",
     },
   ],
   nextBrick: {

@@ -1,3 +1,7 @@
+import {ownerPage,ownerText} from './ownerDocuments';
+import {pagesHtml} from './positioningDocuments';
+import {menuHtml,menuEmail} from './menuDocuments';
+import { positioningEmail, positioningHtml } from './positioningDocuments';
 import type { DeliverableKind, IdealBuyerProfile, ScorecardOperatorMode } from './firebase';
 import type { Lang } from './i18n';
 
@@ -76,7 +80,9 @@ export interface PositioningRedFlagItem {
   phoneFilterCue: string;
 }
 
-export interface PositioningDeliverable {
+export type PositioningDeliverable = LegacyPositioningDeliverable | import('./positioning').WorkbookResult;
+
+export interface LegacyPositioningDeliverable {
   documentTitle: string;
   specialistIdentityStatement: string;
   signatureStandardStatement: string;
@@ -109,7 +115,8 @@ export interface MenuRecurringOffer {
   valueHook: string;
 }
 
-export interface MenuDeliverable {
+export type MenuDeliverable = LegacyMenuDeliverable | import('./menu').MenuReport;
+export interface LegacyMenuDeliverable {
   documentTitle: string;
   commodityKillList: string[];
   tiers: MenuTierItem[];
@@ -169,6 +176,17 @@ export interface JourneyWhatToExpectMap {
   prepReminders: string[];
 }
 
+export function customerJourney(map:JourneyWhatToExpectMap,es:boolean) {
+  const page={
+    title:map.headline,intro:map.introNote,
+    tables:[
+      {title:es?'Paso a paso':'What happens next',columns:[],rows:map.clientSteps.map((v,i)=>[String(i+1),v])},
+      {title:es?'Qué preparar':'What to prepare',columns:[],rows:map.prepReminders.map(v=>['☐',v])},
+    ],
+  };
+  return {page,text:[page.title,page.intro,...page.tables.flatMap(t=>[t.title,...t.rows.map(r=>r.join(' · '))])].join('\n')};
+}
+
 export interface JourneyDeliverable {
   documentTitle: string;
   journeyStages: JourneyStage[];
@@ -224,6 +242,9 @@ export interface ProtectionDeliverable {
 }
 
 export interface ScorecardMetricRow {
+  definition?: string;
+  owner?: string;
+  cadence?: string;
   lens: string;
   metricName: string;
   targetBenchmark: string;
@@ -241,6 +262,8 @@ export interface ScorecardDeliverable {
 }
 
 export interface HorizonCapacityMilestone {
+  period?: string;
+  test?: string;
   triggerThreshold: string;
   raiseRatesOrHireAction: string;
   targetRoleOrShift: string;
@@ -257,7 +280,10 @@ export interface HorizonDeliverable {
   twelveMonthNorthStar: string;
   capacityAndHiringRoadmap: HorizonCapacityMilestone[];
   alumniVipPartnerAccess: string[];
-  referralReciprocityPrompt: HorizonReferralPrompt;
+  referralReciprocityPrompt?: HorizonReferralPrompt;
+  hiringCheck?:string;
+  delegationCheck?:string;
+  independenceTest?:string;
   consultantQaFlags?: string[];
 }
 
@@ -696,6 +722,7 @@ export function buildStandaloneDeliverableHtml(
   } else if (result.kind === 'positioning') {
     suffix = 'positioning-charter';
     const d = result.deliverable;
+    if ('workbook' in d) return positioningHtml(d.workbook, isEs, meta.businessName, preview);
     const promiseRows = d.valuePromiseTable
       .map(
         (row) => `
@@ -778,6 +805,7 @@ export function buildStandaloneDeliverableHtml(
   } else if (result.kind === 'menu') {
     suffix = 'tiered-service-menu';
     const d = result.deliverable;
+    if ('menuBook' in d) return menuHtml(d.menuBook,isEs,meta.businessName,preview || !d.approved);
     const killHtml = d.commodityKillList
       .map((item) => `<li>× ${escapeHtml(item)}</li>`)
       .join('');
@@ -813,14 +841,6 @@ export function buildStandaloneDeliverableHtml(
       </section>
 
       <section class="section grid-2">
-        <div class="card bundle">
-          <div class="kicker">${isEs ? '02 · Ancla Decoy de Alto Valor' : '02 · High-Ticket Bespoke Decoy Anchor'}</div>
-          <div class="bundle-head">
-            <h2>${escapeHtml(d.bespokeDecoyAnchor.name)}</h2>
-            <div class="price" style="font-size:16px;">${escapeHtml(d.bespokeDecoyAnchor.startingAnchor)}</div>
-          </div>
-          <p class="muted">${escapeHtml(d.bespokeDecoyAnchor.positioningNote)}</p>
-        </div>
         <div class="card">
           <div class="kicker">${isEs ? '03 · Oferta Recurrente / Mantenimiento' : '03 · Recurring / Continuity Offer'}</div>
           <div class="card-title">${escapeHtml(d.recurringOffer.name)}</div>
@@ -830,7 +850,7 @@ export function buildStandaloneDeliverableHtml(
       </section>
 
       <section class="section card redzone">
-        <div class="kicker">${isEs ? '04 · Lista de Eliminación 80/20 (Trabajos de Bajo Margen)' : '04 · 80/20 Commodity Kill List (Officially Eliminated)'}</div>
+        <div class="kicker">${isEs ? '04 · Propuestas para revisión del dueño' : '04 · Proposals for owner review'}</div>
         <ul class="clean-list">${killHtml}</ul>
       </section>
     `;
@@ -996,11 +1016,11 @@ export function buildStandaloneDeliverableHtml(
 
       <section class="section grid-2">
         <div class="card bundle">
-          <div class="kicker">${isEs ? 'Piso Mínimo de Salida' : 'Walk-Away Minimum Floor'}</div>
+          <div class="kicker">${isEs ? 'Mínimo de servicio' : 'Service minimum'}</div>
           <p class="strong" style="margin:0;">${escapeHtml(d.walkAwayMinimumFloor)}</p>
         </div>
         <div class="card">
-          <div class="kicker">${isEs ? 'Regla de Anticipo y Saldo Final' : 'Deposit & Final Balance Rule'}</div>
+          <div class="kicker">${isEs ? 'Condiciones de pago' : 'Payment terms'}</div>
           <p class="strong" style="margin:0;">${escapeHtml(d.depositAndPaymentRule)}</p>
         </div>
       </section>
@@ -1062,7 +1082,7 @@ export function buildStandaloneDeliverableHtml(
         <div class="card redzone">
           <div class="card-title">${escapeHtml(o.objection)}</div>
           <p style="margin:0 0 8px;font-size:13px;">"${escapeHtml(o.firmCounterScript)}"</p>
-          <p class="muted"><strong>${isEs ? 'Giro al Anticipo:' : 'Pivot to Deposit:'}</strong> ${escapeHtml(o.pivotToDeposit)}</p>
+          <p class="muted"><strong>${isEs ? 'Siguiente paso:' : 'Next step:'}</strong> ${escapeHtml(o.pivotToDeposit)}</p>
         </div>`
       )
       .join('');
@@ -1099,218 +1119,13 @@ export function buildStandaloneDeliverableHtml(
       </section>
 
       <section class="section">
-        <div class="kicker">${isEs ? '03 · Tarjetas Anti-Objeciones de Precio (Cero Descuentos)' : '03 · Price Objection Counter Cards (Zero Discounting)'}</div>
+        <div class="kicker">${isEs ? '03 · Respuestas a dudas' : '03 · Responses to concerns'}</div>
         <div class="grid-3">${objectionHtml}</div>
       </section>
     `;
-  } else if (result.kind === 'protection') {
-    suffix = 'protection-partner-plan';
-    const d = result.deliverable;
-    const checklistHtml = d.entityAndBankingChecklist
-      .map((item) => `<li class="check-item"><span class="checkbox">[ ]</span> <span>${escapeHtml(item)}</span></li>`)
-      .join('');
-
-    const auditRows = d.insuranceAndContractAudit
-      .map(
-        (row) => `
-        <tr>
-          <td><strong>${escapeHtml(row.riskArea)}</strong></td>
-          <td>${escapeHtml(row.currentGap)}</td>
-          <td>${escapeHtml(row.immediateAction)}</td>
-        </tr>`
-      )
-      .join('');
-
-    const partnerRows = d.vipPartnerHandoffPlan
-      .map(
-        (p) => `
-        <tr>
-          <td><strong>${escapeHtml(p.partnerNode)}</strong></td>
-          <td class="mono-line">${escapeHtml(p.priority)}</td>
-          <td>${escapeHtml(p.triggerReason)}</td>
-        </tr>`
-      )
-      .join('');
-
-    bodyHtml = `
-      <header class="doc-header">
-        <div>
-          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 4: PROPIEDAD · 07. PROTECCIÓN' : 'BLOCK 4: OWNERSHIP · 07. PROTECTION'}</div>
-          <h1>${escapeHtml(d.documentTitle)}</h1>
-        </div>
-        <div class="meta">
-          <div>${escapeHtml(meta.businessName)}</div>
-          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
-        </div>
-      </header>
-
-      <section class="section card">
-        <div class="kicker">${isEs ? '01 · Lista de Entidad Legal y Separación Bancaria (Profit First)' : '01 · Entity & Profit First Banking Separation Checklist'}</div>
-        <ul class="clean-list">${checklistHtml}</ul>
-      </section>
-
-      <section class="section">
-        <div class="kicker">${isEs ? '02 · Preguntas sobre seguros y contratos' : '02 · Insurance and contract questions'}</div>
-        <table>
-          <thead>
-            <tr>
-              <th>${isEs ? 'Área de Riesgo' : 'Risk Area'}</th>
-              <th>${isEs ? 'Punto por revisar' : 'Point to check'}</th>
-              <th>${isEs ? 'Acción Inmediata' : 'Immediate Action'}</th>
-            </tr>
-          </thead>
-          <tbody>${auditRows}</tbody>
-        </table>
-      </section>
-
-      <section class="section">
-        <div class="kicker">${isEs ? '03 · Especialistas que puedes consultar' : '03 · Specialists to consider'}</div>
-        <table>
-          <thead>
-            <tr>
-              <th>${isEs ? 'Especialista Local' : 'Specialist'}</th>
-              <th>${isEs ? 'Prioridad' : 'Priority'}</th>
-              <th>${isEs ? 'Motivo de Activación' : 'Trigger Reason'}</th>
-            </tr>
-          </thead>
-          <tbody>${partnerRows}</tbody>
-        </table>
-      </section>
-
-      <section class="section bundle">
-        <div class="kicker">${isEs ? '04 · Regla de Activación de Marketing' : '04 · Marketing Activation Gate'}</div>
-        <p class="strong" style="margin:0;">${escapeHtml(d.marketingGateReminder)}</p>
-      </section>
-    `;
-  } else if (result.kind === 'scorecard') {
-    suffix = 'executive-scorecard';
-    const d = result.deliverable;
-    const isMultiCrew = d.scorecardMode === 'Multi-Crew Shop';
-    const modeLabel = isMultiCrew
-      ? isEs
-        ? 'Taller Multi-Cuadrilla · Tablero 3 Lentes'
-        : 'Multi-Crew Shop · 3-Lens Adaptive Scorecard'
-      : isEs
-      ? 'Operador Independiente · Pulso Semanal 15 Min'
-      : 'Solo Operator · 15-Minute Weekly Solo Pulse';
-
-    const metricRows = d.metrics
-      .map(
-        (m) => `
-        <tr>
-          <td class="mono-line">${escapeHtml(m.lens)}</td>
-          <td><strong>${escapeHtml(m.metricName)}</strong></td>
-          <td class="mono-line">${escapeHtml(m.targetBenchmark)}</td>
-          <td>${escapeHtml(m.dataSource)}</td>
-          <td>${escapeHtml(m.actionTrigger)}</td>
-        </tr>`
-      )
-      .join('');
-
-    bodyHtml = `
-      <header class="doc-header">
-        <div>
-          <div class="brand">SORTED VENTURES · ${isEs ? 'BLOQUE 4: PROPIEDAD · 08. TABLERO' : 'BLOCK 4: OWNERSHIP · 08. SCORECARD'}</div>
-          <h1>${escapeHtml(d.documentTitle)}</h1>
-        </div>
-        <div class="meta">
-          <div>${escapeHtml(meta.businessName)}</div>
-          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
-        </div>
-      </header>
-
-      <section class="section bundle">
-        <div class="kicker">${escapeHtml(modeLabel)}</div>
-        <p class="strong" style="margin:0;">${escapeHtml(d.weeklyCadenceSummary)}</p>
-      </section>
-
-      <section class="section">
-        <div class="kicker">${isEs ? '01 · Métricas Semanales de Control Ejecutivo' : '01 · Weekly Executive Steering Metrics'}</div>
-        <table>
-          <thead>
-            <tr>
-              <th>${isEs ? 'Lente' : 'Lens'}</th>
-              <th>${isEs ? 'Métrica' : 'Metric'}</th>
-              <th>${isEs ? 'Meta' : 'Target'}</th>
-              <th>${isEs ? 'Fuente' : 'Data Source'}</th>
-              <th>${isEs ? 'Acción si Baja' : 'Red-Zone Action'}</th>
-            </tr>
-          </thead>
-          <tbody>${metricRows}</tbody>
-        </table>
-      </section>
-
-      <section class="section card">
-        <div class="kicker">${isMultiCrew ? (isEs ? '02 · Especificación QuickBooks Online y Entrega a Contador (CPA)' : '02 · QuickBooks Online & CPA Handoff Spec') : (isEs ? '02 · Rutina Ligera de Registro y Entrega a Contador' : '02 · Weekly Ledger & CPA Prep Spec')}</div>
-        <p style="margin:0;font-size:13px;">${escapeHtml(d.qboAndCpaHandoffSpec)}</p>
-      </section>
-    `;
   } else {
-    suffix = 'horizon-graduation-roadmap';
-    const d = result.deliverable;
-    const roadmapRows = d.capacityAndHiringRoadmap
-      .map(
-        (m) => `
-        <tr>
-          <td><strong>${escapeHtml(m.triggerThreshold)}</strong></td>
-          <td>${escapeHtml(m.raiseRatesOrHireAction)}</td>
-          <td>${escapeHtml(m.targetRoleOrShift)}</td>
-        </tr>`
-      )
-      .join('');
-
-    const alumniHtml = d.alumniVipPartnerAccess
-      .map((item) => `<li>+ ${escapeHtml(item)}</li>`)
-      .join('');
-
-    const peersHtml = d.referralReciprocityPrompt.idealPeers
-      .map((p) => `<li>— ${escapeHtml(p)}</li>`)
-      .join('');
-
-    bodyHtml = `
-      <header class="doc-header">
-        <div>
-          <div class="brand">SORTED VENTURES · ${isEs ? 'ANILLO EXTERIOR · HORIZONTE' : 'OUTER RING · HORIZON'}</div>
-          <h1>${escapeHtml(d.documentTitle)}</h1>
-        </div>
-        <div class="meta">
-          <div>${escapeHtml(meta.businessName)}</div>
-          <div>${escapeHtml(meta.fullName)} · ${escapeHtml(dateLabel)}</div>
-        </div>
-      </header>
-
-      <section class="section bundle">
-        <div class="kicker">${isEs ? '01 · Meta Norte a 12 Meses' : '01 · 12-Month North Star'}</div>
-        <p class="lead" style="margin:0;">${escapeHtml(d.twelveMonthNorthStar)}</p>
-      </section>
-
-      <section class="section">
-        <div class="kicker">${isEs ? '02 · Hoja de Ruta de Capacidad, Tarifas y Contratación' : '02 · 12-Month Capacity & Hiring Trigger Roadmap'}</div>
-        <table>
-          <thead>
-            <tr>
-              <th>${isEs ? 'Detonante de Ingreso / Capacidad' : 'Revenue / Utilization Trigger'}</th>
-              <th>${isEs ? 'Subir Tarifas vs. Contratar' : 'Raise Rates vs. Hire Move'}</th>
-              <th>${isEs ? 'Rol o Cambio Operativo' : 'Target Role or Shift'}</th>
-            </tr>
-          </thead>
-          <tbody>${roadmapRows}</tbody>
-        </table>
-      </section>
-
-      <section class="section grid-2">
-        <div class="card">
-          <div class="kicker">${isEs ? '03 · Preguntas para especialistas' : '03 · Questions for specialists'}</div>
-          <ul class="clean-list">${alumniHtml}</ul>
-        </div>
-        <div class="card redzone">
-          <div class="kicker">${isEs ? '04 · Ciclo de Reciprocidad (3 Referidos)' : '04 · 3-Referral Reciprocity Loop'}</div>
-          <div class="card-title">${escapeHtml(d.referralReciprocityPrompt.headline)}</div>
-          <div class="script-box" style="margin:8px 0 10px;">"${escapeHtml(d.referralReciprocityPrompt.introMessageTemplate)}"</div>
-          <ul class="clean-list">${peersHtml}</ul>
-        </div>
-      </section>
-    `;
+    const page=ownerPage(result);
+    return {filename:result.kind+'.html',html:pagesHtml([page],page.title,isEs,meta.businessName,preview)};
   }
 
   const html = `<!doctype html>
@@ -1413,7 +1228,8 @@ export function buildClientDeliveryEmail(
       [labels.priorities, priorities.join('\n\n') || labels.noPriorities].join('\n'),
       [labels.buyers, buyers.join('\n\n') || labels.noBuyers].join('\n'),
       [labels.option, option.bundleName ? `${option.bundleName} (${option.price})` : labels.noOption,
-        option.rationale, ...evidenceLines(option.evidence, isEs)].join('\n'),
+        option.rationale, ...evidenceLines(option.evidence, isEs),
+        option.includedBricks.join(' · '),option.parallelProtectionNote].filter(Boolean).join('\n'),
       d.immediateActions.length ? [
         isEs ? 'Acciones para los próximos 7 días' : 'Actions for the next 7 days',
         ...d.immediateActions.map((a, i) => `${i + 1}. ${a}`),
@@ -1424,47 +1240,36 @@ export function buildClientDeliveryEmail(
     ].filter(Boolean).join('\n\n');
   } else if (result.kind === 'positioning') {
     const d = result.deliverable;
-    subject = isEs
-      ? `Tu Carta de 01. Posicionamiento — ${meta.businessName} | Sorted Ventures`
-      : `Your 01. Positioning Charter — ${meta.businessName} | Sorted Ventures`;
-
-    const redFlagsText = d.antiAvatarChecklist
-      .map((f, i) => `${i + 1}. ${f.redFlag} (${f.phoneFilterCue})`)
-      .join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Carta de Posicionamiento Estratégico (01. Posicionamiento) para ${meta.businessName}.\n\nDECLARACIÓN DE IDENTIDAD\n${d.specialistIdentityStatement}\n\nESTÁNDAR INNEGOCIABLE\n${d.signatureStandardStatement}\n\n5 BANDERAS ROJAS ANTI-AVATAR\n${redFlagsText}\n\nGUION DE RECHAZO CORTÉS\n"${d.politeDeclineScript}"\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 01. Positioning Strategic Charter for ${meta.businessName}.\n\nSPECIALIST IDENTITY STATEMENT\n${d.specialistIdentityStatement}\n\nNON-NEGOTIABLE SIGNATURE STANDARD\n${d.signatureStandardStatement}\n\n5-POINT ANTI-AVATAR RED FLAGS\n${redFlagsText}\n\nPOLITE DECLINE SCRIPT\n"${d.politeDeclineScript}"\n\n— Sorted Ventures`;
+    subject = (isEs ? '01. Posicionamiento' : '01. Positioning') + ' — ' + meta.businessName + ' | Sorted Ventures';
+    const intro = (isEs ? 'Hola ' : 'Hi ') + meta.fullName + ',\n\n';
+    body = intro + ('workbook' in d ? positioningEmail(d.workbook, isEs) : [
+      d.specialistIdentityStatement, d.signatureStandardStatement,
+      ...d.valuePromiseTable.map(row => [row.buyerType, row.whatWeDo, row.whyTheyValueIt].join(' · ')),
+      isEs ? 'Trabajo que aceptamos' : 'Included work', ...d.whatWeDoList,
+      isEs ? 'Fuera de alcance' : 'Outside scope', ...d.whatWeDoNotDoList,
+      ...d.antiAvatarChecklist.map(f => f.redFlag + ' · ' + f.phoneFilterCue),
+      d.twoStrikeRuleSummary, d.politeDeclineScript,
+    ].join('\n')) + '\n\n— Sorted Ventures';
   } else if (result.kind === 'menu') {
     const d = result.deliverable;
-    subject = isEs
-      ? `Tu Menú de Servicios 02. Menú — ${meta.businessName} | Sorted Ventures`
-      : `Your 02. Menu Productized Service Menu — ${meta.businessName} | Sorted Ventures`;
-
-    const tiersText = d.tiers
-      .map((t) => `- ${t.tierLabel} · ${t.packageName} (${t.idealFor}) | ${isEs ? 'Cerco' : 'Fence'}: ${t.scopeFence}`)
-      .join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Menú de Servicios Escalonado (02. Menú) para ${meta.businessName}.\n\nPAQUETES DE ALCANCE FIJO\n${tiersText}\n\nANCLA DECOY DE ALTO VALOR\n${d.bespokeDecoyAnchor.name} (${d.bespokeDecoyAnchor.startingAnchor}) — ${d.bespokeDecoyAnchor.positioningNote}\n\nOFERTA RECURRENTE\n${d.recurringOffer.name} (${d.recurringOffer.cadence}) — ${d.recurringOffer.valueHook}\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 02. Menu Productized Service Menu for ${meta.businessName}.\n\nFIXED-SCOPE PACKAGES\n${tiersText}\n\nHIGH-TICKET BESPOKE DECOY ANCHOR\n${d.bespokeDecoyAnchor.name} (${d.bespokeDecoyAnchor.startingAnchor}) — ${d.bespokeDecoyAnchor.positioningNote}\n\nRECURRING OFFER\n${d.recurringOffer.name} (${d.recurringOffer.cadence}) — ${d.recurringOffer.valueHook}\n\n— Sorted Ventures`;
+    subject = (isEs ? '02. Menú de servicios · ' : '02. Service menu · ') + meta.businessName;
+    body = (isEs ? 'Hola ' : 'Hi ') + meta.fullName + ',\n\n' + ('menuBook' in d
+      ? menuEmail(d.menuBook,isEs,!!d.approved)
+      : [
+        ...d.tiers.map(t=>[t.tierLabel,t.packageName,t.idealFor,t.inclusions.join(' · '),t.scopeFence].join('\n')),
+        (isEs?'Revisar con el dueño':'Review with the owner')+'\n'+d.commodityKillList.join('\n'),
+        d.recurringOffer.name+' · '+d.recurringOffer.cadence+' · '+d.recurringOffer.valueHook,
+      ].join('\n\n'))+'\n\n— Sorted Ventures';
   } else if (result.kind === 'journey') {
     const d = result.deliverable;
     subject = isEs
       ? `Tu Plano de Recorrido 03. Recorrido — ${meta.businessName} | Sorted Ventures`
       : `Your 03. Journey Blueprint & What to Expect Map — ${meta.businessName} | Sorted Ventures`;
 
-    const stagesText = d.journeyStages
-      .map((s) => `- ${s.stageLabel}: ${s.clientTouchpoint}`)
-      .join('\n');
-
-    const stepsText = d.whatToExpectMap.clientSteps
-      .map((s, i) => `${i + 1}. ${s}`)
-      .join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Plano Operativo del Recorrido (03. Recorrido) y Mapa "Qué Esperar" para ${meta.businessName}.\n\nRECORRIDO EN 4 ETAPAS\n${stagesText}\n\nMAPA CLIENTE: ${d.whatToExpectMap.headline}\n${d.whatToExpectMap.introNote}\n${stepsText}\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 03. Journey Operational Blueprint & Client-Facing "What to Expect" Map for ${meta.businessName}.\n\n4-STAGE JOURNEY\n${stagesText}\n\nCLIENT MAP: ${d.whatToExpectMap.headline}\n${d.whatToExpectMap.introNote}\n${stepsText}\n\n— Sorted Ventures`;
+    body=[isEs?'Guía privada para el equipo':'Private team guide',
+      ...d.journeyStages.map(s=>[s.stageLabel,s.internalAction,s.clientTouchpoint].join('\n')),
+      isEs?'Guía para el cliente':'Customer guide',customerJourney(d.whatToExpectMap,isEs).text,
+    ].join('\n\n');
   } else if (result.kind === 'systems') {
     const d = result.deliverable;
     subject = isEs
@@ -1486,70 +1291,26 @@ export function buildClientDeliveryEmail(
       ? `Tu Motor de Cotización 05. Precios — ${meta.businessName} | Sorted Ventures`
       : `Your 05. Pricing Flat-Rate Quoting Engine — ${meta.businessName} | Sorted Ventures`;
 
-    const multText = d.complexityMultipliers
-      .map((m) => `- ${m.label} (${m.surcharge}): ${m.trigger}`)
-      .join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Motor de Precios y Cotización Rápida (05. Precios) para ${meta.businessName}.\n\nPISO MÍNIMO DE SALIDA\n${d.walkAwayMinimumFloor}\n\nANTICIPO Y COBRO\n${d.depositAndPaymentRule}\n\nMULTIPLICADORES DE COMPLEJIDAD\n${multText}\n\nGUION DE COTIZACIÓN RÁPIDA\n"${d.quickQuoteScript}"\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 05. Pricing Flat-Rate Quoting Engine for ${meta.businessName}.\n\nWALK-AWAY MINIMUM FLOOR\n${d.walkAwayMinimumFloor}\n\nDEPOSIT & PAYMENT RULE\n${d.depositAndPaymentRule}\n\nCOMPLEXITY MULTIPLIERS\n${multText}\n\nQUICK-QUOTE SCRIPT\n"${d.quickQuoteScript}"\n\n— Sorted Ventures`;
+    body=[isEs?'Guía privada de precios':'Private pricing guide',
+      d.walkAwayMinimumFloor,d.depositAndPaymentRule,
+      ...d.corePricingMatrix.map(row=>[row.tierOrItem,row.scopeSummary,row.multiplier,row.targetGrossMargin,row.pricingRule].join(' · ')),
+      ...d.complexityMultipliers.map(row=>[row.label,row.trigger,row.surcharge].join(' · ')),
+      d.quickQuoteScript].join('\n\n');
   } else if (result.kind === 'connecting') {
     const d = result.deliverable;
     subject = isEs
       ? `Tu Manual de Ventas 06. Conexión — ${meta.businessName} | Sorted Ventures`
       : `Your 06. Connecting Sales & Objection Playbook — ${meta.businessName} | Sorted Ventures`;
 
-    const triageText = d.triageAutoResponders
-      .map((t) => `- ${t.channel}: "${t.script}"`)
-      .join('\n');
-
-    const objText = d.objectionCounterCards
-      .map((o) => `- ${o.objection}: "${o.firmCounterScript}"`)
-      .join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Manual de Ventas Externas y Objeciones (06. Conexión) para ${meta.businessName}.\n\nPLANTILLAS DE PRIMER CONTACTO\n${triageText}\n\nTARJETAS ANTI-OBJECIONES (CERO DESCUENTOS)\n${objText}\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 06. Connecting External Sales & Objection Playbook for ${meta.businessName}.\n\nFIRST-RESPONSE TEMPLATES\n${triageText}\n\nZERO-DISCOUNT OBJECTION COUNTERS\n${objText}\n\n— Sorted Ventures`;
-  } else if (result.kind === 'protection') {
-    const d = result.deliverable;
-    subject = isEs
-      ? `Tu lista de 07. Protección — ${meta.businessName} | Sorted Ventures`
-      : `Your 07. Protection checklist — ${meta.businessName} | Sorted Ventures`;
-
-    const checkText = d.entityAndBankingChecklist.map((c) => `[ ] ${c}`).join('\n');
-    const partnersText = d.vipPartnerHandoffPlan
-      .map((p) => `- ${p.partnerNode} (${p.priority}): ${p.triggerReason}`)
-      .join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu lista de revisión (07. Protección) para ${meta.businessName}.\n\nENTIDAD Y SEPARACIÓN BANCARIA\n${checkText}\n\nESPECIALISTAS QUE PUEDES CONSULTAR\n${partnersText}\n\nREGLA DE MARKETING\n${d.marketingGateReminder}\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 07. Protection checklist for ${meta.businessName}.\n\nENTITY & BANKING CHECKLIST\n${checkText}\n\nSPECIALISTS TO CONSIDER\n${partnersText}\n\nMARKETING ACTIVATION GATE\n${d.marketingGateReminder}\n\n— Sorted Ventures`;
-  } else if (result.kind === 'scorecard') {
-    const d = result.deliverable;
-    subject = isEs
-      ? `Tu Tablero Ejecutivo 08. Tablero — ${meta.businessName} | Sorted Ventures`
-      : `Your 08. Scorecard Executive Steering Sheet — ${meta.businessName} | Sorted Ventures`;
-
-    const metricsText = d.metrics
-      .map((m) => `- [${m.lens}] ${m.metricName}: ${m.targetBenchmark} (${m.dataSource})`)
-      .join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\nAquí tienes tu Tablero Ejecutivo (08. Tablero · ${d.scorecardMode}) para ${meta.businessName}.\n\nRUTINA SEMANAL\n${d.weeklyCadenceSummary}\n\nMÉTRICAS CLAVE\n${metricsText}\n\nESPECIFICACIÓN CONTABLE / CPA\n${d.qboAndCpaHandoffSpec}\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nHere is your finished 08. Scorecard Executive Steering Sheet (${d.scorecardMode}) for ${meta.businessName}.\n\nWEEKLY CADENCE\n${d.weeklyCadenceSummary}\n\nCORE METRICS\n${metricsText}\n\nBOOKKEEPING / CPA HANDOFF SPEC\n${d.qboAndCpaHandoffSpec}\n\n— Sorted Ventures`;
+    body=[isEs?'Guía para el equipo':'Team guide',
+      ...d.triageAutoResponders.map(row=>[row.channel,row.trigger,row.script].join('\n')),
+      ...d.salesPlaybookPhases.map(row=>[row.phaseLabel,row.objective,row.talkTrack].join('\n')),
+      ...d.objectionCounterCards.map(row=>[row.objection,row.firmCounterScript,row.pivotToDeposit].join('\n')),
+    ].join('\n\n');
   } else {
-    const d = result.deliverable;
-    subject = isEs
-      ? `Tu Hoja de Ruta de Graduación Horizonte — ${meta.businessName} | Sorted Ventures`
-      : `Your Horizon 12-Month Graduation Roadmap — ${meta.businessName} | Sorted Ventures`;
-
-    const roadmapText = d.capacityAndHiringRoadmap
-      .map((r) => `- ${r.triggerThreshold}: ${r.raiseRatesOrHireAction} (${r.targetRoleOrShift})`)
-      .join('\n');
-
-    body = isEs
-      ? `Hola ${meta.fullName},\n\n¡Felicidades por completar la Espiral! Aquí tienes tu Hoja de Ruta Horizonte a 12 Meses para ${meta.businessName}.\n\nMETA NORTE A 12 MESES\n${d.twelveMonthNorthStar}\n\nDETONANTES DE TARIFAS Y CONTRATACIÓN\n${roadmapText}\n\nMENSAJE DE REFERIDOS (3 COLEGAS)\n"${d.referralReciprocityPrompt.introMessageTemplate}"\n\n— Equipo Sorted Ventures`
-      : `Hi ${meta.fullName},\n\nCongratulations on completing the Spiral! Here is your Horizon 12-Month Graduation Roadmap for ${meta.businessName}.\n\n12-MONTH NORTH STAR\n${d.twelveMonthNorthStar}\n\nCAPACITY & HIRING TRIGGERS\n${roadmapText}\n\n3-REFERRAL INTRO TEMPLATE\n"${d.referralReciprocityPrompt.introMessageTemplate}"\n\n— Sorted Ventures`;
+    const page=ownerPage(result);
+    subject=page.title+' · '+meta.businessName+' | Sorted Ventures';
+    body=ownerText(page);
   }
 
   const mailtoHref = `mailto:${encodeURIComponent(meta.email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

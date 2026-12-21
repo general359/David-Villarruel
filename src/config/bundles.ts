@@ -32,7 +32,7 @@ export const SORTED_BUNDLES: readonly SortedBundleSpec[] = [
     optionLabel: 'Single Brick ($250)',
     bricksIncluded: 'Any 1 brick (01–08)',
     bricksIncludedEs: 'Cualquier pieza individual (01–08)',
-    aiPromptLine: '- Single Brick ($250): Any 1 brick (01–08)',
+    aiPromptLine: '- Single Brick ($250): Any 1 brick (01–08) for returning clients after Launchpad. No bundle credit.',
   },
   {
     id: 'profit-quoting',

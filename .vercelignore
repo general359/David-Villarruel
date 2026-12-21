@@ -1,0 +1,15 @@
+.env*
+.git/
+.vercel/
+node_modules/
+dist/
+dist-review/
+coverage/
+docs/
+tests/
+*.log
+*.test.ts
+server.ts
+firestore.rules
+firebase-blueprint.json
+security_spec.md

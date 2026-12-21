@@ -132,7 +132,7 @@ export function ServiceHome({ onStart, onPricing, cta }: { onStart: () => void; 
             </button>
           </div>
           <p className="mt-3 text-sm text-slate-muted">
-            {es ? '8 preguntas · Pagas y reservas después del envío.' : '8 questions · Pay and book after you submit.'}
+            {es ? 'Clientes nuevos · Comienza con Launchpad. Responde 8 preguntas y luego paga y reserva.' : 'New clients start with Launchpad. Answer 8 questions, then pay and book.'}
           </p>
       </section>
       <section className="bg-paper border-y border-hairline">

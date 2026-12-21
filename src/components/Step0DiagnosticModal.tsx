@@ -1,3 +1,4 @@
+import type { ClientParams } from '../lib/intake';
 import { focusFirstError, Practice, PracticeNotice, useReceipt, useDelivery } from './IntakeTools';
 import { useContext, useEffect, useRef, useMemo, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -33,7 +34,8 @@ interface Step0DiagnosticModalProps {
   isOpen: boolean;
   onClose: () => void;
   preselectedNote?: string;
-  onContinueToPositioning?: (params: { name: string; business: string; email: string }) => void;
+  onContinueToProtection?: (params: ClientParams) => void;
+  onContinueToPositioning?: (params: ClientParams) => void;
 }
 
 const REVENUE_TIERS: { value: RevenueTier; en: string; es: string }[] = [
@@ -160,7 +162,7 @@ export function Step0DiagnosticModal({
   isOpen,
   onClose,
   preselectedNote,
-  onContinueToPositioning,
+  onContinueToPositioning,onContinueToProtection,
 }: Step0DiagnosticModalProps) {
   const { lang } = useLanguage();
   const isEs = lang === 'es';
@@ -175,6 +177,9 @@ export function Step0DiagnosticModal({
   const practice = useContext(Practice);
   const scrollBody = useRef<HTMLDivElement>(null);
   const delivery = useDelivery();
+  const [chosenBuyers, chooseBuyers] = useState<number[]>([]);
+  const segments = delivery.deliverable?.kind === 'launchpad'
+    ? delivery.deliverable.deliverable.discoveredBuyerSegments : [];
   useEffect(() => {
     if (isOpen) scrollBody.current?.scrollTo(0, 0);
   }, [part, submittedId, isOpen]);
@@ -361,6 +366,7 @@ export function Step0DiagnosticModal({
   const handleResetAndClose = () => {
     setSubmittedId(null);
     delivery.resetDelivery();
+    chooseBuyers([]);
     setPart(1);
     setForm(INITIAL_STATE);
     setShowErrors(false);
@@ -489,6 +495,15 @@ export function Step0DiagnosticModal({
                     {isEs ? 'Guarda la referencia para consultar o corregir tus respuestas.' : 'Keep the reference above if you need to ask a question or correct an answer.'}
                   </p>
                 </div>
+                {onContinueToProtection&&!delivery.pending&&<aside className="p-4 bg-linen space-y-2 no-print">
+                  <h3 className="font-semibold">{isEs?'¿Hay una duda que conviene resolver primero?':'Does a question need attention first?'}</h3>
+                  <p className="text-sm">{isEs?'Puedes preparar preguntas sobre contratos, cobertura o registros antes de continuar. Protección cuesta $250 por separado o viene en ciertos paquetes. Abrir la hoja no envía nada a terceros.':
+                    'You can prepare questions about contracts, coverage or records before continuing. Protection is $250 separately or included in certain bundles. Opening it sends nothing to a third party.'}</p>
+                  <button type="button" className="underline font-semibold" onClick={()=>{
+                    const params={caseId:submittedId,name:form.fullName.trim(),business:form.businessName.trim(),email:form.email.trim()};
+                    handleResetAndClose();onContinueToProtection(params);
+                  }}>{isEs?'Abrir 07 · Protección':'Open 07 · Protection'}</button>
+                </aside>}
                 {delivery.deliveryStatus()}
                 {delivery.deliverable && (
                   <div className="space-y-4">
@@ -498,16 +513,26 @@ export function Step0DiagnosticModal({
                     />
                     {!delivery.pending && onContinueToPositioning && (
                       <div className="p-4 bg-[#E8E3D8] border border-[#2B2F36] flex flex-wrap items-center justify-between gap-3 no-print">
-                        <span className="text-xs text-[#2B2F36]">
-                          {isEs
-                            ? 'Servicio opcional con costo adicional · Cuestionario de posicionamiento con tus datos.'
-                            : 'Optional paid service · Positioning questionnaire with your details pre-filled.'}
-                        </span>
+                        <div className="w-full text-sm space-y-3">
+                          <p>{isEs ? 'Posicionamiento es un servicio opcional de $250 o parte de ciertos paquetes. Puedes guardar tu plan y terminar aquí.'
+                            : 'Positioning is an optional $250 service or part of selected bundles. You can keep your plan and stop here.'}</p>
+                          {segments.length>0 && <fieldset className="space-y-2">
+                            <legend className="font-semibold">{isEs ? '¿Qué tipos de cliente reconoces? Marca solo los que quieras usar en Posicionamiento.'
+                              : 'Which buyers do you recognize? Select only the ones you want to use in Positioning.'}</legend>
+                            {segments.map((group,index)=><label key={index} className="flex gap-2 items-start break-words">
+                              <input type="checkbox" className="mt-1" checked={chosenBuyers.includes(index)}
+                                onChange={e=>chooseBuyers(e.target.checked ? [...chosenBuyers,index] : chosenBuyers.filter(n=>n!==index))}/>
+                              <span>{group.segment} · {group.buyingTrigger}</span>
+                            </label>)}
+                          </fieldset>}
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
                             const params = {
                               caseId: submittedId,
+                              selectedBuyers: segments.filter((_,i)=>chosenBuyers.includes(i))
+                                .map(({segment,buyingTrigger})=>({segment,buyingTrigger})),
                               name: form.fullName.trim(),
                               business: form.businessName.trim(),
                               email: form.email.trim(),
@@ -977,9 +1002,12 @@ export function Step0DiagnosticModal({
                   <ArrowRight className="w-4 h-4" />
                 </button>
               ) : practice ? (
+                <div className="flex flex-wrap gap-2">
+                {onContinueToProtection&&<button type="button" className="underline" onClick={()=>{handleResetAndClose();onContinueToProtection({practice:true});}}>
+                  {isEs?'Practicar 07 · Protección':'Practice 07 · Protection'}</button>}
                 <button type="button" onClick={handleResetAndClose} className="bg-slate-ink text-white px-4 py-3">
                   {isEs ? 'Terminar práctica' : 'Finish practice'}
-                </button>
+                </button></div>
               ) : (
                 <button
                   type="submit"

@@ -1,3 +1,4 @@
+import {SORTED_BUNDLES} from '../config/bundles.ts';
 import { publicFields } from './deliveryPolicy.ts';
 import type { LaunchpadDeliverable, LaunchpadEvidence } from './deliverables.ts';
 
@@ -102,6 +103,31 @@ export const LAUNCHPAD_SCHEMA = {
   ],
 };
 
+// A sales recommendation points to a decision. The consultant checks the
+// source and fit on the call. Neither AI field can expand the commercial offer.
+const fitQuestions={
+  'single-brick':[
+    'After Launchpad, would one tool be enough to address the priority you identified?',
+    'Después de Launchpad, ¿bastaría una herramienta para atender la prioridad que identificaste?',
+  ],
+  'profit-quoting':[
+    'Would defining the work and checking its cost help you prepare the next quote?',
+    '¿Definir el trabajo y revisar su costo te ayudaría a preparar la próxima cotización?',
+  ],
+  'business-in-a-box':[
+    'Do several parts of the business need to change together for the team to work without waiting on you?',
+    '¿Hay varias partes del negocio que deban cambiar juntas para que el equipo pueda avanzar sin esperarte?',
+  ],
+  'b2b-scaling':[
+    'Do repeat business orders call for clearer service limits, delivery steps and capacity checks?',
+    '¿Los pedidos frecuentes de empresas requieren límites de servicio, pasos de entrega y controles de capacidad más claros?',
+  ],
+  'fractional-gm':[
+    'Does the problem require observing the work on site before deciding what to change?',
+    '¿Hace falta observar el trabajo en sitio antes de decidir qué cambiar?',
+  ],
+};
+
 const normalize = (text: string) => text.trim().replace(/\s+/g, ' ');
 
 // Compare only with the specified answer. A matching quote still needs a human
@@ -121,7 +147,7 @@ export function parseLaunchpad(raw: unknown, answers: Record<string, unknown>, l
   }
 
   const { redZoneBottlenecks, discoveredBuyerSegments, prescribedBundle } = plan;
-  if (redZoneBottlenecks.length > 2 || discoveredBuyerSegments.length > 2) {
+  if (redZoneBottlenecks.length > 2 || discoveredBuyerSegments.length > 3) {
     throw new Error('Too many Launchpad findings');
   }
   check(plan.snapshotEvidence, plan.executiveSnapshot);
@@ -132,7 +158,19 @@ export function parseLaunchpad(raw: unknown, answers: Record<string, unknown>, l
     check(group.evidence, group.segment, group.buyingTrigger, group.marginPotential);
   }
   check(prescribedBundle.evidence, prescribedBundle.rationale);
-  if (!redZoneBottlenecks.length || !prescribedBundle.bundleName.trim()) {
+  // The model can suggest an option. Only the catalog can set its terms.
+  const name=normalize(prescribedBundle.bundleName).toLowerCase();
+  const option=SORTED_BUNDLES.find(b=>[b.name,b.nameEs,b.optionLabel].some(v=>v.toLowerCase()===name));
+  if (redZoneBottlenecks.length && option) {
+    prescribedBundle.bundleName=lang==='es'?option.nameEs:option.name;
+    prescribedBundle.price=option.price;
+    prescribedBundle.includedBricks=[lang==='es'?option.bricksIncludedEs:option.bricksIncluded];
+    prescribedBundle.rationale=fitQuestions[option.id][lang==='es'?1:0];
+    prescribedBundle.parallelProtectionNote=prescribedBundle.parallelProtectionNeeded
+      ? lang==='es'?'Confirma si conviene consultar a un especialista antes de avanzar. Revisa el alcance por separado.'
+        :'Check whether a specialist should review an open question first. Confirm that scope separately.'
+      :'';
+  } else {
     // A model may still pitch a product in the rationale even without a name.
     prescribedBundle.rationale = lang === 'es'
       ? 'Revisemos esta respuesta antes de decidir si necesitas algún servicio adicional.'

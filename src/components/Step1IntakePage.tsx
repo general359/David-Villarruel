@@ -1,14 +1,15 @@
+import { PositioningBook } from './PositioningBook';
+import { menuHandoff } from '../lib/positioning';
+import { practiceWorkbook } from '../lib/positioningPractice';
 import { focusFirstError, Practice, PracticeNotice, useReceipt, useDelivery, useDraft } from './IntakeTools';
 import { intakeIdWithCase, type ClientParams } from '../lib/intake';
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useState, useRef } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Plus,
-  RotateCcw,
-  Trash2,
 } from 'lucide-react';
 import { triggerSubmissionWebhook } from '../config/siteConfig';
 import { getSortedContent } from '../data/getSortedContent';
@@ -18,8 +19,6 @@ import {
 import {
   db,
   generateSafeId,
-  handleFirestoreError,
-  OperationType,
   type IdealBuyerProfile,
 } from '../lib/firebase';
 import { LanguageToggle, useLanguage } from '../lib/i18n';
@@ -29,20 +28,23 @@ import { KamonMark } from './KamonMark';
 interface Step1IntakePageProps {
   initialParams: ClientParams;
   onReturnHome: () => void;
-  onContinueToMenu?: (params: { name: string; business: string; email: string }) => void;
+  onContinueToMenu?: (params: ClientParams) => void;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DRAFT_KEY_PREFIX = 'sorted_positioning_draft_v1_';
 
+type BuyerDraft = IdealBuyerProfile & { roles?: string; economics?: string };
 interface PositioningFormState {
+  alternatives: string;
+  evidence: string;
   fullName: string;
   businessName: string;
   email: string;
   oneLineSummary: string;
   q1CoreFocus: string;
   q2CommodityTrap: string;
-  q3BuyerProfiles: IdealBuyerProfile[];
+  q3BuyerProfiles: BuyerDraft[];
   q4PainsSelected: string[];
   q4PainsOther: string;
   q5DreamState: string;
@@ -57,13 +59,16 @@ function emptyBuyer(): IdealBuyerProfile {
 
 function createInitialState(params: Step1IntakePageProps['initialParams']): PositioningFormState {
   return {
+    alternatives: '', evidence: '',
     fullName: params.name || '',
     businessName: params.business || '',
     email: params.email || '',
     oneLineSummary: '',
     q1CoreFocus: '',
     q2CommodityTrap: '',
-    q3BuyerProfiles: [emptyBuyer()],
+    q3BuyerProfiles: params.selectedBuyers?.length ? params.selectedBuyers.slice(0,3).map(b=>({
+      whoWritesCheck:b.segment,trigger:b.buyingTrigger,whyHighProfit:'',
+    })) : [emptyBuyer()],
     q4PainsSelected: [],
     q4PainsOther: '',
     q5DreamState: '',
@@ -102,7 +107,7 @@ export function Step1IntakePage({
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const updateBuyer = (index: number, field: keyof IdealBuyerProfile, value: string) => {
+  const updateBuyer = (index: number, field: keyof BuyerDraft, value: string) => {
     setForm((prev) => {
       const nextBuyers = prev.q3BuyerProfiles.map((b, i) =>
         i === index ? { ...b, [field]: value } : b
@@ -144,831 +149,278 @@ export function Step1IntakePage({
     });
   };
 
-  const handleClearDraft = () => {
-    clearDraft();
-    setShowErrors(false);
-    setSubmitError(null);
+  const [showPractice,setShowPractice] = useState(false);
+  const [approved,setApproved] = useState(false);
+  const [selected,setSelected] = useState<number[]>([]);
+  const locked = useRef(false);
+  const t = (en:string,es:string) => isEs ? es : en;
+  const q = isEs ? 'P' : 'Q';
+  const priorities = isEs ? ['Principal','Secundario','Ocasional'] : ['Primary','Secondary','Occasional'];
+
+  // Store follow-ups as labelled, human-readable lines within the existing
+  // answers. Regeneration and operator review see the same bounded text.
+  const append = (value:string, label:string, extra?:string) => [value.trim(),
+    extra?.trim() && label + ' · ' + extra.trim()].filter(Boolean).join('\n');
+  const buyers = form.q3BuyerProfiles.map(b=>({
+    whoWritesCheck:b.whoWritesCheck.trim(),
+    trigger:append(b.trigger,t('Other roles','Otros roles'),b.roles),
+    whyHighProfit:append(b.whyHighProfit,t('Business evidence','Datos del negocio'),b.economics),
+  }));
+  const assembled = {
+    fullName:form.fullName.trim(), businessName:form.businessName.trim(), email:form.email.trim(),
+    oneLineSummary:form.oneLineSummary.trim(),
+    q1CoreFocus:form.q1CoreFocus.trim(), q2CommodityTrap:form.q2CommodityTrap.trim(),
+    q3BuyerProfiles:buyers,
+    q4PainsSelected:form.q4PainsSelected,
+    q4PainsOther:append(form.q4PainsOther,t('Alternatives considered','Otras opciones'),form.alternatives),
+    q5DreamState:form.q5DreamState.trim(),
+    q6SignatureStandard:append(form.q6SignatureStandard,t('Evidence checked by owner','Evidencia revisada por el dueño'),form.evidence),
+    q7AntiAvatarSelected:form.q7AntiAvatarSelected, q7AntiAvatarOther:form.q7AntiAvatarOther.trim(),
   };
-
-  const validateAll = () => {
-    const next: Record<string, string> = {};
-    if (form.fullName.trim().length < 2 || form.fullName.trim().length > 120) {
-      next.fullName = isEs ? 'Ingresa tu nombre completo.' : 'Enter your full name.';
-    }
-    if (form.businessName.trim().length < 1 || form.businessName.trim().length > 140) {
-      next.businessName = isEs ? 'Ingresa el nombre de tu negocio.' : 'Enter your business name.';
-    }
-    if (!EMAIL_REGEX.test(form.email.trim()) || form.email.trim().length > 160) {
-      next.email = isEs
-        ? 'Usa el mismo correo de Launchpad para vincular tu expediente.'
-        : 'Enter the same email used on Launchpad so we can link your file.';
-    }
-    if (form.oneLineSummary.trim().length < 5) {
-      next.oneLineSummary = isEs
-        ? 'Escribe en una frase clara qué hace tu negocio.'
-        : 'Write a plain 1-sentence description of what your business does.';
-    }
-    if (form.q1CoreFocus.trim().length < 5) {
-      next.q1CoreFocus = isEs
-        ? 'Comparte tu servicio principal de mayor ganancia y menor estrés.'
-        : 'Share your highest-profit, lowest-headache core service.';
-    }
-    if (form.q2CommodityTrap.trim().length < 5) {
-      next.q2CommodityTrap = isEs
-        ? 'Describe los trabajos de bajo margen a los que quieres dejar de decir que sí.'
-        : 'Describe the low-margin requests you want to stop saying yes to.';
-    }
-
-    form.q3BuyerProfiles.forEach((b, idx) => {
-      if (b.whoWritesCheck.trim().length < 2) {
-        next[`buyer_${idx}_whoWritesCheck`] = isEs
-          ? 'Describe quién firma el cheque.'
-          : 'Describe who writes the check.';
-      }
-      if (b.trigger.trim().length < 2) {
-        next[`buyer_${idx}_trigger`] = isEs
-          ? 'Describe qué los impulsa a contratarte.'
-          : 'Describe what triggers them to hire you.';
-      }
-      if (b.whyHighProfit.trim().length < 2) {
-        next[`buyer_${idx}_whyHighProfit`] = isEs
-          ? 'Explica por qué son rentables y de bajo estrés.'
-          : 'Explain why they are high-profit and low-stress.';
-      }
-    });
-
-    if (form.q4PainsSelected.length === 0 && form.q4PainsOther.trim().length < 3) {
-      next.q4PainsSelected = isEs
-        ? 'Selecciona al menos un miedo del cliente o descríbelo abajo.'
-        : 'Select at least one customer pain or describe one below.';
-    }
-    if (form.q5DreamState.trim().length < 5) {
-      next.q5DreamState = isEs
-        ? 'Describe el resultado 10/10 por el que te recomiendan.'
-        : 'Describe the 10/10 outcome that makes clients brag about you.';
-    }
-    if (form.q6SignatureStandard.trim().length < 5) {
-      next.q6SignatureStandard = isEs
-        ? 'Comparte el estándar en el que jamás recortas calidad.'
-        : 'Share the standard you refuse to cut corners on.';
-    }
-    if (form.q7AntiAvatarSelected.length === 0 && form.q7AntiAvatarOther.trim().length < 3) {
-      next.q7AntiAvatarSelected = isEs
-        ? 'Selecciona al menos una bandera roja o describe al cliente pesadilla.'
-        : 'Select at least one red flag or describe your nightmare client.';
-    }
-
-    return next;
+  const issues: Record<string,string> = {};
+  const required = (key:string,value:string,min:number,max:number) => {
+    if (value.trim().length < min) issues[key]=t(`Please enter at least ${min} characters.`,`Escribe al menos ${min} caracteres.`);
+    else if (value.trim().length > max) issues[key]=t(`Shorten this answer to ${max} characters including follow-ups.`,`Acorta la respuesta a ${max} caracteres con los detalles opcionales.`);
   };
-  const violations = validateAll();
-  const errors: Record<string, string> = showErrors ? violations : {};
+  if(!practice) required('fullName',form.fullName,2,120);
+  required('businessName',form.businessName,1,140);
+  if (!practice && (!EMAIL_REGEX.test(assembled.email)||assembled.email.length>160)) issues.email=t('Enter a valid email.','Ingresa un correo válido.');
+  required('oneLineSummary',form.oneLineSummary,5,300);
+  for(const key of ['q1CoreFocus','q2CommodityTrap','q5DreamState','q6SignatureStandard'] as const) required(key,form[key],5,2000);
+  if(assembled.q6SignatureStandard.length>2000) required('q6SignatureStandard',assembled.q6SignatureStandard,5,2000);
+  buyers.forEach((buyer,i)=>{
+    for (const key of ['whoWritesCheck','trigger','whyHighProfit'] as const) {
+      const max = key==='whoWritesCheck'?300:500;
+      required(`buyer_${i}_${key}`,buyer[key].length>max?buyer[key]:form.q3BuyerProfiles[i][key],2,max);
+    }
+  });
+  if(!form.q4PainsSelected.length && form.q4PainsOther.trim().length<3) issues.q4PainsOther=t('Select a concern or describe one.','Elige o describe una preocupación.');
+  if(assembled.q4PainsOther.length>1000) required('q4PainsOther',assembled.q4PainsOther,0,1000);
+  if(!form.q7AntiAvatarSelected.length && form.q7AntiAvatarOther.trim().length<3) issues.q7AntiAvatarOther=t('Select or describe a condition to review.','Selecciona o describe una condición para revisar.');
+  const errors = showErrors ? issues : {};
   const errorCount = Object.keys(errors).length;
+  const result=delivery.deliverable;
+  const practicePlan = practice && showPractice ? practiceWorkbook(assembled,isEs) : null;
+  const workbook = practice ? practicePlan : result?.kind==='positioning' && 'workbook' in result.deliverable ? result.deliverable.workbook : null;
 
-  const runPositioningGeneration = async (snapshot: PositioningFormState, intakeId: string) => {
-    await delivery.run(intakeId, snapshot, async () => {
-      const result = await generateAutomatedDeliverable('positioning', lang, {
-        fullName: snapshot.fullName.trim(),
-        businessName: snapshot.businessName.trim(),
-        email: snapshot.email.trim(),
-        oneLineSummary: snapshot.oneLineSummary.trim(),
-        q1CoreFocus: snapshot.q1CoreFocus.trim(),
-        q2CommodityTrap: snapshot.q2CommodityTrap.trim(),
-        q3BuyerProfiles: snapshot.q3BuyerProfiles.slice(0, 3),
-        q4PainsSelected: snapshot.q4PainsSelected.slice(0, 10),
-        q4PainsOther: snapshot.q4PainsOther.trim(),
-        q5DreamState: snapshot.q5DreamState.trim(),
-        q6SignatureStandard: snapshot.q6SignatureStandard.trim(),
-        q7AntiAvatarSelected: snapshot.q7AntiAvatarSelected.slice(0, 10),
-        q7AntiAvatarOther: snapshot.q7AntiAvatarOther.trim(),
-      });
-      return result;
-    });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e:React.FormEvent) => {
     e.preventDefault();
-    setSubmitError(null);
-    if (isSubmitting || submittedId) return;
-    if (Object.keys(violations).length) {
-      setShowErrors(true);
-      focusFirstError();
+    if(locked.current || submittedId) return;
+    if(Object.keys(issues).length){setShowErrors(true);focusFirstError();return;}
+    if(practice) {
+      setShowPractice(true);
+      setApproved(false);
+      setSelected([]);
+      window.scrollTo({top:0});
       return;
     }
-
-    if (practice) return;
+    locked.current=true;
     setIsSubmitting(true);
-    const intakeId = intakeIdWithCase(generateSafeId('pos01'), initialParams.caseId);
-    const path = `step1Intakes/${intakeId}`;
-
-    const sanitizedBuyers = form.q3BuyerProfiles.slice(0, 3).map((b) => ({
-      whoWritesCheck: b.whoWritesCheck.trim().slice(0, 300),
-      trigger: b.trigger.trim().slice(0, 500),
-      whyHighProfit: b.whyHighProfit.trim().slice(0, 500),
-    }));
-
-    const payload = {
-      fullName: form.fullName.trim().slice(0, 120),
-      businessName: form.businessName.trim().slice(0, 140),
-      email: form.email.trim().slice(0, 160),
-      oneLineSummary: form.oneLineSummary.trim().slice(0, 300),
-      q1CoreFocus: form.q1CoreFocus.trim().slice(0, 2000),
-      q2CommodityTrap: form.q2CommodityTrap.trim().slice(0, 2000),
-      q3BuyerProfiles: sanitizedBuyers,
-      q4PainsSelected: form.q4PainsSelected.slice(0, 10),
-      q4PainsOther: form.q4PainsOther.trim().slice(0, 1000),
-      q5DreamState: form.q5DreamState.trim().slice(0, 2000),
-      q6SignatureStandard: form.q6SignatureStandard.trim().slice(0, 2000),
-      q7AntiAvatarSelected: form.q7AntiAvatarSelected.slice(0, 10),
-      q7AntiAvatarOther: form.q7AntiAvatarOther.trim().slice(0, 1000),
-      status: 'New' as const,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-
+    setSubmitError(null);
     try {
-      await setDoc(doc(db, 'step1Intakes', intakeId), payload);
-      clearDraft(true);
-      void triggerSubmissionWebhook('positioning_01_intake', {
-        intakeId,
-        fullName: payload.fullName,
-        businessName: payload.businessName,
-        email: payload.email,
+      const intakeId=intakeIdWithCase(generateSafeId('pos01'),initialParams.caseId);
+      await setDoc(doc(db,'step1Intakes',intakeId),{
+        ...assembled,status:'New',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),
       });
+      clearDraft(true);
       setSubmittedId(intakeId);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      void runPositioningGeneration(form, intakeId);
-    } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.CREATE, path);
-      } catch {
-        setSubmitError(
-          isEs
-            ? 'No pudimos enviar tu cuestionario de 01. Posicionamiento ahora mismo. Intenta de nuevo.'
-            : 'Could not submit your 01. Positioning intake right now. Please try again.'
-        );
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
+      window.scrollTo({top:0});
+      void delivery.run(intakeId,assembled,()=>generateAutomatedDeliverable('positioning',lang,assembled));
+      void triggerSubmissionWebhook('positioning_01_intake',{
+        intakeId,fullName:assembled.fullName,businessName:assembled.businessName,email:assembled.email,
+      });
+    } catch {
+      locked.current=false;
+      setSubmitError(t('Could not save your answers. Your draft remains available. Please retry.', 'No se pudieron guardar tus respuestas. Conservamos el borrador. Inténtalo de nuevo.'));
+    } finally { setIsSubmitting(false); }
   };
 
-  return (
-    <div className="min-h-screen bg-[#F4F1EA] text-[#2B2F36] flex flex-col">
-      {/* Quiet Private Client Intake Header */}
-      <header className="sticky top-0 z-30 bg-[#FAF8F4] border-b border-[#2B2F36]">
-        <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <KamonMark className="w-6 h-6 text-[#2B2F36] shrink-0" />
-            <span className="hidden sm:inline font-display font-extrabold tracking-[0.05em] text-sm whitespace-nowrap">
-              SORTED VENTURES
-            </span>
-            <span className="text-[#D4CFC4] hidden sm:inline">·</span>
-            <span className="font-mono text-xs text-[#C85A28] hidden sm:inline truncate">
-              {isEs ? '01. Posicionamiento' : '01. Positioning Intake'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4 shrink-0">
-            <LanguageToggle />
-            <button
-              type="button"
-              disabled={isSubmitting} onClick={onReturnHome}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A606B] hover:text-[#2B2F36] whitespace-nowrap"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              {practice ? (isEs ? 'Práctica' : 'Practice') : isEs ? 'Sitio Principal' : 'Main Site'}
-            </button>
+  type TextKey = { [K in keyof PositioningFormState]: PositioningFormState[K] extends string ? K : never }[keyof PositioningFormState];
+  function field(id:string, label:string, value:string, change:(value:string)=>void, max:number, rows=0, placeholder='') {
+    const props = {
+      id, value, placeholder, maxLength:max, 'aria-invalid':!!errors[id],
+      'aria-describedby':errors[id] ? id+'-error' : undefined,
+      onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>change(e.target.value),
+    };
+    return <div>
+      <label htmlFor={id}>{label}</label>
+      {rows ? <textarea {...props} rows={rows}/> : <input {...props} type={id==='email'?'email':'text'}/>}
+      {errors[id] && <p className="sv-error" id={id+'-error'}>{errors[id]}</p>}
+    </div>;
+  }
+  function answer(key:TextKey,label:string,max=2000,rows=3,placeholder='') {
+    return field(key,label,form[key],value=>updateField(key,value),max,rows,placeholder);
+  }
+  function question(n:number,title:string,hint:string,children:React.ReactNode) {
+    return <fieldset aria-labelledby={'pos-title-'+n}>
+      <div className="sv-kicker">{q}{n} / 7</div>
+      <h2 id={'pos-title-'+n} className="sv-question">{title}</h2>
+      <p className="sv-hint">{hint}</p>{children}
+    </fieldset>;
+  }
+  const checks=(pain:boolean) => {
+    const options=pain ? positioningPains : positioningAntiAvatarFlags;
+    const other=pain ? alternate.positioningPains : alternate.positioningAntiAvatarFlags;
+    const key=pain ? 'q4PainsSelected':'q7AntiAvatarSelected';
+    return <div className="grid sm:grid-cols-2 gap-2 mb-4">
+      {options.map((option,i)=>{
+        const selected=form[key].includes(option)||form[key].includes(other[i]);
+        return <button key={i} type="button" className="sv-border !justify-start text-left"
+          aria-pressed={selected} onClick={()=>toggleChecklist(key,option,other[i])}>
+          {selected && <Check size={16} aria-hidden/>}{option}
+        </button>;
+      })}
+    </div>;
+  };
+  return <div className="min-h-screen bg-bone text-slate-ink">
+    <header className="bg-paper border-b border-hairline">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2"><KamonMark className="w-6 h-6"/>
+          <span className="font-display font-bold hidden sm:inline">SORTED VENTURES</span></div>
+        <div className="flex items-center gap-4"><LanguageToggle/>
+          <button type="button" disabled={isSubmitting} onClick={onReturnHome} className="flex gap-1 items-center text-sm">
+            <ArrowLeft size={16}/>{practice ? t('Practice','Práctica') : t('Main site','Inicio')}
+          </button></div>
+      </div>
+    </header>
+    <main className="sv-form mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12">
+      {notice || (submittedId || practicePlan ? <div className="space-y-5">
+        {practice ? <>
+          <PracticeNotice/>
+          <p className="text-sm">{t('Offline rehearsal using your wording and a general call guide. The reviewed service tailors these tools to your business.', 'Práctica local con tus palabras y una guía general de llamadas. El servicio revisado adapta estas herramientas a tu negocio.')}</p>
+          <button type="button" className="sv-border" onClick={()=>setShowPractice(false)}>{t('Edit answers','Editar respuestas')}</button>
+        </> : <>
+          <h1 className="font-display font-bold text-2xl">{t('We received your answers','Recibimos tus respuestas')}</h1>
+          <p>{t('Reference','Referencia')} · {submittedId}</p>
+          {delivery.deliveryStatus()}
+        </>}
+        {practicePlan ? <PositioningBook workbook={practicePlan} es={isEs} business={form.businessName} preview operator={false}/>
+          : result && <DeliverableViewer result={result} meta={assembled}/>}
+        {workbook && !delivery.pending && onContinueToMenu && <div className="p-5 bg-paper border border-hairline space-y-4">
+          <h2 className="sv-question">{t('Optional next step · 02. Menu','Siguiente paso opcional · 02. Menú')}</h2>
+          <p className="text-sm">{t('Menu is a separate service unless included in your bundle. Review section 05 first. You can take the workbook and stop here.', 'Menú es un servicio aparte si tu paquete no lo incluye. Revisa primero la sección 05. Puedes terminar aquí y conservar tu guía.')}</p>
+          <fieldset className="space-y-3">
+            <legend className="font-semibold">{t('Which needs should Menu use?','¿Qué necesidades debe usar Menú?')}</legend>
+            <p className="text-sm">{t('Select the buyer summaries you can confirm. Leave uncertain ones out. You can still start Menu with just your service boundaries.',
+              'Marca los resúmenes que puedas confirmar. Puedes pasar a Menú solo con los límites del servicio.')}</p>
+            {workbook.buyers.map((b,i)=><label key={i} className="!flex gap-3 items-start">
+              <input type="checkbox" className="mt-1" checked={selected.includes(i)} onChange={e=>{
+                setSelected(e.target.checked?[...selected,i]:selected.filter(n=>n!==i));setApproved(false);
+              }}/>
+              <span className="space-y-1">
+                <strong className="block">{b.name}</strong>
+                <span className="block font-normal">{b.task} → {b.outcome}</span>
+                <span className="block font-normal">{q}{b.needSource.slice(1)} · “{b.needQuote}”</span>
+              </span>
+            </label>)}
+          </fieldset>
+          <label className="!flex items-start gap-3"><input type="checkbox" id="approve-menu" checked={approved} onChange={e=>setApproved(e.target.checked)} className="mt-1"/>
+            {t('I approve the selected needs, service boundaries and decision rules for this session. Carry them into Menu.','Apruebo las necesidades seleccionadas, los límites y las reglas para esta sesión. Usarlos en Menú.')}</label>
+          <button type="button" className="sv-border disabled:opacity-50" disabled={!approved} onClick={()=>{
+            if(approved) onContinueToMenu({name:assembled.fullName,business:assembled.businessName,email:assembled.email,
+              menuNeeds:workbook.buyers.filter((_,i)=>selected.includes(i)).map(b=>({
+                buyer:b.name,need:b.task,outcome:b.outcome,evidence:b.needQuote,source:b.needSource,
+              })),
+              menuDecisions:menuHandoff(workbook,result ? result.lang==='es' : isEs)});
+          }}>{t('Continue with my decisions','Continuar con mis decisiones')} <ArrowRight size={16}/></button>
+        </div>}
+      </div> : <form noValidate onSubmit={handleSubmit} className="space-y-5">
+        <PracticeNotice/>
+        <div className="pb-1">
+          <div className="sv-kicker">{t('01. Positioning · Identity','01. Posicionamiento · Identidad')}</div>
+          <h1 className="font-display font-bold tracking-tight text-3xl sm:text-4xl mt-2">{t('Which jobs are worth quoting?','¿Qué trabajos vale la pena cotizar?')}</h1>
+          <p className="mt-3 leading-relaxed">{t('Seven questions shape your buyer profiles, value map, positioning, messages, call sheet and ten-inquiry worksheet.','Siete preguntas guían tus perfiles de cliente, mapa de valor, posicionamiento, mensajes, hoja de llamadas y registro de diez consultas.')}</p>
+          <p className="sv-hint">{t('Returning clients · $250 or included in selected bundles. New clients start with Launchpad ($195). Leave out private client details.',
+            'Clientes anteriores · $250 o incluido en paquetes seleccionados. Los clientes nuevos comienzan con Launchpad ($195). Omite datos privados de clientes.')}</p>
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span role="status">{savedNotice}</span>
+            <button type="button" className="underline" onClick={()=>{clearDraft();setSubmitError(null);setShowErrors(false);}}>{t('Clear draft','Borrar borrador')}</button>
           </div>
         </div>
-      </header>
-
-      <main className="flex-1 max-w-4xl w-full mx-auto px-6 py-10 sm:py-14">
-        {notice || (submittedId ? (
-          <div className="space-y-6">
-            <div className="bg-[#FAF8F4] border border-[#2B2F36] p-7 sm:p-9 space-y-5 no-print">
-              <div className="flex items-center gap-2 font-mono text-xs text-[#C85A28]">
-                <Check className="w-4 h-4" />
-                <span>
-                  {isEs
-                    ? `01. Posicionamiento Guardado · Ref ${submittedId}`
-                    : `01. Positioning Intake Locked In · Ref ${submittedId}`}
-                </span>
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#2B2F36]">
-                {isEs ? 'Recibimos tus respuestas' : 'We received your answers'}
-              </h1>
-              <p className="text-sm text-slate-muted">
-                {isEs ? 'Conserva la referencia para consultas o correcciones.' : 'Keep your reference for questions or corrections.'}
-              </p>
-              <div className="pt-3 border-t border-[#D4CFC4] flex flex-wrap items-center justify-between gap-4">
-                <p className="font-mono text-xs text-[#5A606B]">
-                  {isEs
-                    ? `Enviado para ${form.businessName} (${form.email})`
-                    : `Submitted for ${form.businessName} (${form.email})`}
-                </p>
-                <button
-                  type="button"
-                  disabled={isSubmitting} onClick={onReturnHome}
-                  className="px-5 py-2.5 bg-[#2B2F36] text-[#F4F1EA] text-xs font-semibold hover:bg-[#1e2126] transition-colors"
-                >
-                  {isEs ? 'Volver a Sorted Ventures' : 'Return to Sorted Ventures'}
-                </button>
-              </div>
-            </div>
-
-            {delivery.deliveryStatus()}
-
-            {delivery.deliverable && (
-              <DeliverableViewer
-                result={delivery.deliverable}
-                meta={{
-                  fullName: form.fullName,
-                  businessName: form.businessName,
-                  email: form.email,
-                }}
-              />
-            )}
-
-            {!delivery.pending && onContinueToMenu && (
-              <div className="no-print bg-[#2B2F36] text-[#F4F1EA] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                <div className="space-y-1">
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                    {isEs
-                      ? 'Siguiente Pieza de la Espiral · Bloque 1: Identidad'
-                      : 'Next Brick in Spiral · Block 1: Identity'}
-                  </p>
-                  <h2 className="font-display text-lg sm:text-xl font-bold">
-                    {isEs ? 'Continuar a 02. Menú' : 'Continue to 02. Menu'}
-                  </h2>
-                  <p className="text-xs text-[#E8E3D8]/85 max-w-xl leading-relaxed">
-                    {isEs
-                      ? 'Tu nombre, negocio y correo pasan automáticamente. Arma ahora tus paquetes Bueno / Mejor / Óptimo de alcance fijo y cercos contra extras sin pago.'
-                      : 'Your name, business, and email carry over automatically. Package your Good / Better / Best fixed-scope menu and scope-creep fences next.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onContinueToMenu({
-                      name: form.fullName.trim(),
-                      business: form.businessName.trim(),
-                      email: form.email.trim(),
-                    })
-                  }
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#C85A28] text-[#FAF8F4] text-xs font-semibold hover:bg-[#AF4C1F] transition-colors whitespace-nowrap shrink-0"
-                >
-                  {isEs ? 'Ir a 02. Menú' : 'Continue to 02. Menu'}
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
+        <fieldset className="space-y-4">
+          <div className={practice ? '' : 'grid sm:grid-cols-3 gap-4'}>
+            {!practice && answer('fullName',t('Full name','Nombre completo'),120,0)}
+            {answer('businessName',t('Business','Negocio'),140,0)}
+            {!practice && answer('email',t('Email','Correo electrónico'),160,0)}
           </div>
-        ) : (
-          <form noValidate onSubmit={handleSubmit} className="intake-form space-y-6">
-            <PracticeNotice />
-            {/* Title Block */}
-            <div className="space-y-3 border-b border-[#2B2F36] pb-7">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-mono text-xs text-[#C85A28]">
-                  {isEs
-                    ? 'Bloque 1: Identidad · Hoja Privada de Cliente'
-                    : 'Block 1: Identity · Private Client Worksheet'}
-                </p>
-                <div className="flex items-center gap-4">
-                  <span className="font-mono text-[11px] text-[#5A606B] hidden sm:inline">
-                    {savedNotice}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleClearDraft}
-                    className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#5A606B] hover:text-[#2B2F36]"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    {isEs ? 'Borrar Borrador' : 'Clear Saved Draft'}
-                  </button>
+          {!practice && initialParams.caseId && <p className="sv-hint">{t('Use the email you used for Launchpad.','Usa el correo de Launchpad.')}</p>}
+          {answer('oneLineSummary',t('What do you offer today, in one sentence?','¿Qué ofreces hoy, en una frase?'),300,2)}
+        </fieldset>
+        {question(1,t('What business do you want to build?','¿Qué negocio quieres construir?'),
+          t('Consider your ideal week, team size, personal involvement and longer-term direction.','Piensa en tu semana ideal, el tamaño de tu equipo, tu participación y tus metas a largo plazo.'),
+          answer('q1CoreFocus',t('Which work should grow, and what should no longer depend on you?','¿Qué trabajo debería crecer y qué debería dejar de depender de ti?')))}
+        {question(2,t('Where do you draw the line?','¿Dónde pones el límite?'),
+          t('Distinguish standard work, paid extras, exceptions to review, specialist referrals and firm exclusions.','Distingue el servicio habitual, extras, excepciones, trabajo para especialistas y exclusiones firmes.'),
+          answer('q2CommodityTrap',t('Which requests would you change, refer or turn down?','¿Qué solicitudes cambiarías, derivarías o rechazarías?')))}
+        {question(3,t('Who should you serve first?','¿A quién conviene atender primero?'),
+          t('Start with one buyer. Add up to two others in priority order. Use roles instead of names.','Empieza con un cliente. Puedes agregar dos más por prioridad. Usa funciones en vez de nombres.'),<>
+          {!!initialParams.selectedBuyers?.length && <div className="text-sm">
+            <strong>{t('Selected in Launchpad','Selección de Launchpad')}</strong>
+            <p>{t('Review the payer and trigger. Any existing draft takes priority.','Revisa quién paga y por qué llama. Conservamos tus borradores anteriores.')}</p>
+            {initialParams.selectedBuyers.map((b,i)=><p key={i}>{b.segment} · {b.buyingTrigger}</p>)}
+          </div>}
+          {form.q3BuyerProfiles.map((b,i)=>{
+            const buyerField=(key:keyof BuyerDraft,label:string,max:number,rows=0,example='')=>
+              field(`buyer_${i}_${key}`,label,b[key]||'',v=>updateBuyer(i,key,v),max,rows,example);
+            return <div key={i} className="sv-buyer space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <strong>{i+1} · {priorities[i]}</strong>
+                <div className="flex gap-3 text-sm">
+                  {i>0 && <button type="button" className="underline" onClick={()=>{
+                    const reordered=[...form.q3BuyerProfiles];
+                    reordered.splice(i-1,0,...reordered.splice(i,1));
+                    updateField('q3BuyerProfiles',reordered);
+                  }}>{t('Move up','Subir')}</button>}
+                  {form.q3BuyerProfiles.length>1 && <button type="button" className="underline" onClick={()=>removeBuyer(i)}>{t('Remove','Quitar')}</button>}
                 </div>
               </div>
-              <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#2B2F36]">
-                {isEs ? '01. Posicionamiento' : '01. Positioning'}
-              </h1>
-              <p className="text-sm sm:text-base text-[#5A606B] leading-relaxed max-w-2xl">
-                {isEs
-                  ? 'Responde con tus propias palabras—viñetas sencillas funcionan perfecto.'
-                  : 'Answer in plain English—messy bullet points are completely fine.'}
-              </p>
-            </div>
-
-            {/* Client Info Block */}
-            <section className="bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-7 space-y-5">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                  {isEs ? 'Vínculo con Expediente' : 'Client File Link'}
-                </p>
-                <h2 className="font-display text-lg font-bold text-[#2B2F36] mt-0.5">
-                  {isEs ? 'Tus Datos' : 'Your Details'}
-                </h2>
+              {buyerField('whoWritesCheck',t('Buyer type and who pays','Tipo de cliente y quién paga'),300)}
+              <div className="grid sm:grid-cols-2 gap-3">
+                {buyerField('trigger',t('What prompts them to call?','¿Qué los impulsa a llamar?'),500,2)}
+                {buyerField('whyHighProfit',t('Why this priority? Consider your preferences.','¿Por qué esta prioridad? Piensa en tus preferencias.'),500,2)}
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label htmlFor="input-fullName" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
-                    {isEs ? 'Nombre Completo *' : 'Full Name *'}
-                  </label>
-                  <input id="input-fullName" aria-invalid={!!errors.fullName} aria-describedby={errors.fullName ? "fullName-error" : undefined}
-                    type="text"
-                    value={form.fullName}
-                    onChange={(e) => updateField('fullName', e.target.value)}
-                    placeholder={isEs ? 'Carlos Mendoza' : 'Maya Patel'}
-                    maxLength={120}
-                    className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
-                  />
-                  {errors.fullName && (
-                    <p id="fullName-error" className="text-xs text-burnt-hover mt-1">{errors.fullName}</p>
-                  )}
+              <details open={!!(b.roles||b.economics)}>
+                <summary>{t('Different decision-makers or known job figures? (optional)','¿Otras personas deciden o conoces las cifras? (opcional)')}</summary>
+                <div className="space-y-3">
+                  {buyerField('roles',t('Who requests, approves, uses and evaluates the work?','¿Quién solicita, aprueba, usa y evalúa el trabajo?'),220,2)}
+                  {buyerField('economics',t('Revenue, margin, payment reliability, difficulty and repeat work','Ingresos, margen, puntualidad de pago, dificultad y recurrencia'),250,2,t('Leave unknowns open for Pricing.','Deja lo desconocido para Precios.'))}
                 </div>
-
-                <div>
-                  <label htmlFor="input-businessName" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
-                    {isEs ? 'Nombre del Negocio *' : 'Business Name *'}
-                  </label>
-                  <input id="input-businessName" aria-invalid={!!errors.businessName} aria-describedby={errors.businessName ? "businessName-error" : undefined}
-                    type="text"
-                    value={form.businessName}
-                    onChange={(e) => updateField('businessName', e.target.value)}
-                    placeholder={isEs ? 'Barra Móvil Cobre' : 'Copper Pour Mobile Bar'}
-                    maxLength={140}
-                    className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
-                  />
-                  {errors.businessName && (
-                    <p id="businessName-error" className="text-xs text-burnt-hover mt-1">{errors.businessName}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="input-email" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
-                    {isEs ? 'Correo (Vincula a Launchpad) *' : 'Email (Links to Launchpad) *'}
-                  </label>
-                  <input id="input-email" aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined}
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => updateField('email', e.target.value)}
-                    placeholder={isEs ? 'carlos@barramovil.com' : 'maya@copperpour.com'}
-                    maxLength={160}
-                    className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
-                  />
-                  {errors.email && <p id="email-error" className="text-xs text-burnt-hover mt-1">{errors.email}</p>}
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="input-oneLineSummary" className="block text-xs font-medium text-[#2B2F36] mb-1.5">
-                  {isEs
-                    ? 'Descripción en 1 Frase de Qué Hace tu Negocio *'
-                    : '1-Sentence Description of What You Do *'}
-                </label>
-                <input id="input-oneLineSummary" aria-invalid={!!errors.oneLineSummary} aria-describedby={errors.oneLineSummary ? "oneLineSummary-error" : undefined}
-                  type="text"
-                  value={form.oneLineSummary}
-                  onChange={(e) => updateField('oneLineSummary', e.target.value)}
-                  placeholder={
-                    isEs
-                      ? 'Ej.: Coctelería móvil artesanal para bodas y eventos corporativos, estudio de pestañas para novias o restauración de gabinetes.'
-                      : 'Example: Mobile craft bartending for corporate mixers and weddings, or bridal lash & esthetics studio, or interior cabinet refinishing.'
-                  }
-                  maxLength={300}
-                  className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
-                />
-                {errors.oneLineSummary && (
-                  <p id="oneLineSummary-error" className="text-xs text-burnt-hover mt-1">{errors.oneLineSummary}</p>
-                )}
-              </div>
-            </section>
-
-            {/* Q1 — Core Focus */}
-            <section className="bg-[#FAF8F4] border border-[#D4CFC4] p-6 sm:p-7 space-y-3">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs
-                  ? 'P1 · Enfoque Principal (Mayor Ganancia, Menor Estrés)'
-                  : 'Q1 · Core Focus (Highest Profit, Lowest Headache)'}
-              </span>
-              <label
-                htmlFor="pos-q1"
-                className="block font-display text-lg font-bold text-[#2B2F36]"
-              >
-                {isEs
-                  ? 'Si solo pudieras ofrecer un servicio específico por el resto de tu carrera—el que deja mayor ganancia con el menor dolor de cabeza—¿cuál es?'
-                  : 'If you could only offer one specific service for the rest of your career—the one that yields the highest profit for the least headache—what is it?'}
-              </label>
-              <textarea aria-invalid={!!errors.q1CoreFocus} aria-describedby={errors.q1CoreFocus ? "q1CoreFocus-error" : undefined}
-                id="pos-q1"
-                rows={3}
-                value={form.q1CoreFocus}
-                onChange={(e) => updateField('q1CoreFocus', e.target.value)}
-                placeholder={
-                  isEs
-                    ? 'Ej.: Restauración de gabinetes, mixología corporativa VIP, paquetes de pestañas y peinado para novias, detallado interior completo, sprints ejecutivos de 90 días.'
-                    : 'e.g., Interior cabinet refinishing, VIP corporate mixology, bridal lash/hair packages, full-interior mobile detailing, 90-day executive transition sprints.'
-                }
-                maxLength={2000}
-                className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
-              />
-              {errors.q1CoreFocus && (
-                <p id="q1CoreFocus-error" className="text-xs text-[#C85A28]">{errors.q1CoreFocus}</p>
-              )}
-            </section>
-
-            {/* Q2 — Commodity Trap */}
-            <section className="bg-[#FAF8F4] border border-[#D4CFC4] p-6 sm:p-7 space-y-3">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs ? 'P2 · Trampa de Bajo Margen' : 'Q2 · Commodity Trap'}
-              </span>
-              <label
-                htmlFor="pos-q2"
-                className="block font-display text-lg font-bold text-[#2B2F36]"
-              >
-                {isEs
-                  ? '¿A qué trabajos o pedidos de bajo margen y alto desgaste estás diciendo que sí hoy solo para mantener el flujo de dinero?'
-                  : 'What low-margin, high-headache jobs or requests are you currently saying yes to just to keep money coming in?'}
-              </label>
-              <textarea aria-invalid={!!errors.q2CommodityTrap} aria-describedby={errors.q2CommodityTrap ? "q2CommodityTrap-error" : undefined}
-                id="pos-q2"
-                rows={3}
-                value={form.q2CommodityTrap}
-                onChange={(e) => updateField('q2CommodityTrap', e.target.value)}
-                placeholder={
-                  isEs
-                    ? 'Ej.: Parches pequeños de drywall, fiestas caseras informales, llamadas sueltas de $50, lavados básicos exprés, pedidos a última hora.'
-                    : 'e.g., Small drywall patches, backyard keggers, $50 one-off advice calls, basic wash-and-vacs, last-minute custom requests.'
-                }
-                maxLength={2000}
-                className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
-              />
-              {errors.q2CommodityTrap && (
-                <p id="q2CommodityTrap-error" className="text-xs text-[#C85A28]">{errors.q2CommodityTrap}</p>
-              )}
-            </section>
-
-            {/* Q3 — Ideal Buyer Profile(s) (1 to 3 Repeatable Cards) */}
-            <section className="bg-[#FAF8F4] border border-[#2B2F36] p-6 sm:p-7 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div>
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                    {isEs ? 'P3 · Perfil(es) de Cliente Ideal' : 'Q3 · Ideal Buyer Profile(s)'}
-                  </span>
-                  <h2 className="font-display text-lg font-bold text-[#2B2F36] mt-1">
-                    {isEs
-                      ? 'Agrega de 1 a 3 tipos de clientes ideales que pagan sin fricción y valoran tu trabajo.'
-                      : 'Add 1 to 3 ideal client types who pay cleanly and value your craft.'}
-                  </h2>
-                </div>
-                {form.q3BuyerProfiles.length < 3 && (
-                  <button
-                    type="button"
-                    onClick={addBuyer}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#2B2F36] text-xs font-mono text-[#2B2F36] hover:bg-[#E8E3D8] transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    {isEs
-                      ? `Agregar Cliente (${form.q3BuyerProfiles.length}/3)`
-                      : `Add Buyer Type (${form.q3BuyerProfiles.length}/3)`}
-                  </button>
-                )}
-              </div>
-
-              <div className="space-y-5">
-                {form.q3BuyerProfiles.map((buyer, idx) => (
-                  <div
-                    key={idx}
-                    className="p-5 bg-[#F4F1EA] border border-[#D4CFC4] space-y-4"
-                  >
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#D4CFC4]">
-                      <span className="font-mono text-xs font-semibold text-[#2B2F36]">
-                        {isEs ? `Cliente Ideal 0${idx + 1}` : `Ideal Buyer Type 0${idx + 1}`}
-                      </span>
-                      {form.q3BuyerProfiles.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeBuyer(idx)}
-                          className="inline-flex items-center gap-1 text-xs font-mono text-[#5A606B] hover:text-[#C85A28]"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          {isEs ? 'Quitar' : 'Remove'}
-                        </button>
-                      )}
-                    </div>
-
-                    <div>
-                      <label htmlFor={`buyer_${idx}_whoWritesCheck`} className="block text-xs font-medium text-[#2B2F36] mb-1">
-                        {isEs ? '¿Quién firma el cheque? *' : 'Who writes the check? *'}
-                      </label>
-                      <input id={`buyer_${idx}_whoWritesCheck`} aria-invalid={!!errors[`buyer_${idx}_whoWritesCheck`]} aria-describedby={errors[`buyer_${idx}_whoWritesCheck`] ? `buyer_${idx}_whoWritesCheck-error` : undefined}
-                        type="text"
-                        value={buyer.whoWritesCheck}
-                        onChange={(e) => updateBuyer(idx, 'whoWritesCheck', e.target.value)}
-                        placeholder={
-                          isEs
-                            ? 'Ej.: Propietarios de casas residenciales, planeadores de bodas, organizadores corporativos, ejecutivos recién promovidos'
-                            : 'e.g., Historic homeowners, wedding planners, corporate event hosts, newly promoted executives'
-                        }
-                        maxLength={300}
-                        className="w-full px-3.5 py-2.5 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none"
-                      />
-                      {errors[`buyer_${idx}_whoWritesCheck`] && (
-                        <p id={`buyer_${idx}_whoWritesCheck-error`} className="text-xs text-[#C85A28] mt-1">{errors[`buyer_${idx}_whoWritesCheck`]}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor={`buyer_${idx}_trigger`} className="block text-xs font-medium text-[#2B2F36] mb-1">
-                          {isEs
-                            ? '¿Qué los impulsa a contratarte? *'
-                            : 'What triggers them to hire you? *'}
-                        </label>
-                        <textarea id={`buyer_${idx}_trigger`} aria-invalid={!!errors[`buyer_${idx}_trigger`]} aria-describedby={errors[`buyer_${idx}_trigger`] ? `buyer_${idx}_trigger-error` : undefined}
-                          rows={2}
-                          value={buyer.trigger}
-                          onChange={(e) => updateBuyer(idx, 'trigger', e.target.value)}
-                          placeholder={
-                            isEs
-                              ? 'Ej.: Evento importante próximo, mudanza a casa nueva, presentación ante junta en 60 días...'
-                              : 'e.g., Upcoming milestone event, moving into a new home, board presentation in 60 days...'
-                          }
-                          maxLength={500}
-                          className="w-full px-3.5 py-2 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y"
-                        />
-                        {errors[`buyer_${idx}_trigger`] && (
-                          <p id={`buyer_${idx}_trigger-error`} className="text-xs text-[#C85A28] mt-1">{errors[`buyer_${idx}_trigger`]}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label htmlFor={`buyer_${idx}_whyHighProfit`} className="block text-xs font-medium text-[#2B2F36] mb-1">
-                          {isEs
-                            ? '¿Por qué son tu cliente más rentable y de menor estrés? *'
-                            : 'Why are they your highest-profit, lowest-stress client? *'}
-                        </label>
-                        <textarea id={`buyer_${idx}_whyHighProfit`} aria-invalid={!!errors[`buyer_${idx}_whyHighProfit`]} aria-describedby={errors[`buyer_${idx}_whyHighProfit`] ? `buyer_${idx}_whyHighProfit-error` : undefined}
-                          rows={2}
-                          value={buyer.whyHighProfit}
-                          onChange={(e) => updateBuyer(idx, 'whyHighProfit', e.target.value)}
-                          placeholder={
-                            isEs
-                              ? 'Ej.: Valora ejecución llave en mano sobre precio barato, paga 50% de anticipo al instante, recomienda a conocidos...'
-                              : 'e.g., Values turnkey execution over cheap pricing, pays 50% deposit immediately, refers peers...'
-                          }
-                          maxLength={500}
-                          className="w-full px-3.5 py-2 bg-[#FAF8F4] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y"
-                        />
-                        {errors[`buyer_${idx}_whyHighProfit`] && (
-                          <p id={`buyer_${idx}_whyHighProfit-error`} className="text-xs text-[#C85A28] mt-1">{errors[`buyer_${idx}_whyHighProfit`]}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Q4 — Customer Pains & Fears */}
-            <section className="bg-[#FAF8F4] border border-[#D4CFC4] p-6 sm:p-7 space-y-4">
-              <div>
-                <span className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                  {isEs ? 'P4 · Miedos y Dolores del Cliente' : 'Q4 · Customer Pains & Fears'}
-                </span>
-                <h2 className="font-display text-lg font-bold text-[#2B2F36] mt-1">
-                  {isEs
-                    ? 'Antes, durante y después de contratar a alguien en tu ramo, ¿cuáles son los 3 mayores miedos o malas experiencias que quitan el sueño a tu cliente ideal?'
-                    : 'Before, during, and after hiring someone in your field, what are the top 3 headaches, fears, or horror stories keeping your ideal client up at night?'}
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {positioningPains.map((pain, index) => {
-                  const translated = alternate.positioningPains[index];
-                  const active = form.q4PainsSelected.includes(pain) || form.q4PainsSelected.includes(translated);
-                  return (
-                    <button
-                      key={pain}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleChecklist('q4PainsSelected', pain, translated)}
-                      className={`px-3.5 py-3 text-left text-xs border flex items-center gap-2.5 transition-colors ${
-                        active
-                          ? 'bg-[#2B2F36] text-[#F4F1EA] border-[#2B2F36]'
-                          : 'bg-[#F4F1EA] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
-                      }`}
-                    >
-                      <span
-                        className={`w-4 h-4 border flex items-center justify-center shrink-0 ${
-                          active ? 'bg-[#C85A28] border-[#C85A28]' : 'border-[#5A606B]'
-                        }`}
-                      >
-                        {active && <Check className="w-3 h-3 text-[#FAF8F4]" />}
-                      </span>
-                      <span>{pain}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div>
-                <label htmlFor="input-q4PainsOther" className="block text-xs font-medium text-[#2B2F36] mb-1">
-                  {isEs
-                    ? 'Otros miedos específicos o malas experiencias en tu ramo (Opcional)'
-                    : 'Other specific fears or industry horror stories (Optional)'}
-                </label>
-                <textarea id="input-q4PainsOther" aria-invalid={!!errors.q4PainsSelected} aria-describedby={errors.q4PainsSelected ? "q4PainsSelected-error" : undefined}
-                  rows={2}
-                  value={form.q4PainsOther}
-                  onChange={(e) => updateField('q4PainsOther', e.target.value)}
-                  placeholder={
-                    isEs
-                      ? 'Agrega historias reales que te cuentan tus clientes sobre proveedores anteriores...'
-                      : 'Add any specific horror stories your clients tell you about past providers...'
-                  }
-                  maxLength={1000}
-                  className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y"
-                />
-              </div>
-              {errors.q4PainsSelected && (
-                <p id="q4PainsSelected-error" className="text-xs text-[#C85A28]">{errors.q4PainsSelected}</p>
-              )}
-            </section>
-
-            {/* Q5 — 10/10 Dream State */}
-            <section className="bg-[#FAF8F4] border border-[#D4CFC4] p-6 sm:p-7 space-y-3">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs
-                  ? 'P5 · Resultado 10/10 (Por Qué te Recomiendan)'
-                  : 'Q5 · 10/10 Dream State (Why They Brag About You)'}
-              </span>
-              <label
-                htmlFor="pos-q5"
-                className="block font-display text-lg font-bold text-[#2B2F36]"
-              >
-                {isEs
-                  ? 'Si el trabajo sale 10 de 10, ¿qué resultado, sensación o alivio concreto hace que este cliente hable maravillas de ti con sus amigos?'
-                  : 'If the job goes 10 out of 10, what specific outcome, feeling, or relief makes this client brag about you to their friends?'}
-              </label>
-              <textarea aria-invalid={!!errors.q5DreamState} aria-describedby={errors.q5DreamState ? "q5DreamState-error" : undefined}
-                id="pos-q5"
-                rows={3}
-                value={form.q5DreamState}
-                onChange={(e) => updateField('q5DreamState', e.target.value)}
-                placeholder={
-                  isEs
-                    ? 'Ej.: Cero estrés para el anfitrión, limpieza impecable, cero supervisión necesaria, logro aprobado en 90 días, entrega puntual garantizada.'
-                    : 'e.g., Zero host stress, spotless cleanup, zero supervision needed, board-approved 90-day win, guaranteed on-time delivery.'
-                }
-                maxLength={2000}
-                className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
-              />
-              {errors.q5DreamState && (
-                <p id="q5DreamState-error" className="text-xs text-[#C85A28]">{errors.q5DreamState}</p>
-              )}
-            </section>
-
-            {/* Q6 — Non-Negotiable Signature Standard */}
-            <section className="bg-[#FAF8F4] border border-[#D4CFC4] p-6 sm:p-7 space-y-3">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                {isEs
-                  ? 'P6 · Estándar Firma Innegociable (Tu Ventaja Real)'
-                  : 'Q6 · Non-Negotiable Signature Standard (Differentiation Edge)'}
-              </span>
-              <label
-                htmlFor="pos-q6"
-                className="block font-display text-lg font-bold text-[#2B2F36]"
-              >
-                {isEs
-                  ? '¿En qué estándar recortan calidad tus competidores en tu zona que tú convertirás en tu sello innegociable?'
-                  : 'What standard do competitors in your area cut corners on that you will make your non-negotiable signature?'}
-              </label>
-              <textarea aria-invalid={!!errors.q6SignatureStandard} aria-describedby={errors.q6SignatureStandard ? "q6SignatureStandard-error" : undefined}
-                id="pos-q6"
-                rows={3}
-                value={form.q6SignatureStandard}
-                onChange={(e) => updateField('q6SignatureStandard', e.target.value)}
-                placeholder={
-                  isEs
-                    ? 'Ej.: Preparación sin polvo HEPA, seguro de licor de $2M, mapa escrito de expectativas en 4 pasos, respuesta garantizada en 24 horas.'
-                    : 'e.g., HEPA dustless prep, $2M liquor liability COI, written 4-step expectations map, 24-hour response guarantee.'
-                }
-                maxLength={2000}
-                className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y leading-relaxed"
-              />
-              {errors.q6SignatureStandard && (
-                <p id="q6SignatureStandard-error" className="text-xs text-[#C85A28]">{errors.q6SignatureStandard}</p>
-              )}
-            </section>
-
-            {/* Q7 — Anti-Avatar (Nightmare Client Filter) */}
-            <section className="bg-[#FAF8F4] border border-[#C85A28] p-6 sm:p-7 space-y-4">
-              <div>
-                <span className="font-mono text-[11px] uppercase tracking-wider text-[#C85A28]">
-                  {isEs
-                    ? 'P7 · Banderas Rojas Anti-Avatar (Filtro de Clientes Pesadilla)'
-                    : 'Q7 · Anti-Avatar Red Flags (Nightmare Client Filter)'}
-                </span>
-                <h2 className="font-display text-lg font-bold text-[#2B2F36] mt-1">
-                  {isEs
-                    ? 'Describe exactamente al cliente pesadilla con el que te negarás a trabajar de hoy en adelante.'
-                    : 'Describe the exact nightmare customer you will refuse to work with from this day forward.'}
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {positioningAntiAvatarFlags.map((flag, index) => {
-                  const translated = alternate.positioningAntiAvatarFlags[index];
-                  const active = form.q7AntiAvatarSelected.includes(flag) || form.q7AntiAvatarSelected.includes(translated);
-                  return (
-                    <button
-                      key={flag}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleChecklist('q7AntiAvatarSelected', flag, translated)}
-                      className={`px-3.5 py-3 text-left text-xs border flex items-center gap-2.5 transition-colors ${
-                        active
-                          ? 'bg-[#C85A28] text-[#FAF8F4] border-[#C85A28]'
-                          : 'bg-[#F4F1EA] text-[#2B2F36] border-[#D4CFC4] hover:border-[#2B2F36]'
-                      }`}
-                    >
-                      <span
-                        className={`w-4 h-4 border flex items-center justify-center shrink-0 ${
-                          active ? 'bg-[#2B2F36] border-[#2B2F36]' : 'border-[#5A606B]'
-                        }`}
-                      >
-                        {active && <Check className="w-3 h-3 text-[#FAF8F4]" />}
-                      </span>
-                      <span>{flag}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div>
-                <label htmlFor="input-q7AntiAvatarOther" className="block text-xs font-medium text-[#2B2F36] mb-1">
-                  {isEs
-                    ? 'Otras señales de alerta específicas de tu negocio (Opcional)'
-                    : 'Any other nightmare client red flags (Optional)'}
-                </label>
-                <textarea id="input-q7AntiAvatarOther" aria-invalid={!!errors.q7AntiAvatarSelected} aria-describedby={errors.q7AntiAvatarSelected ? "q7AntiAvatarSelected-error" : undefined}
-                  rows={2}
-                  value={form.q7AntiAvatarOther}
-                  onChange={(e) => updateField('q7AntiAvatarOther', e.target.value)}
-                  placeholder={
-                    isEs
-                      ? 'Describe cualquier otra señal para rechazar un proyecto de inmediato...'
-                      : 'Describe any other instant walk-away red flags specific to your business...'
-                  }
-                  maxLength={1000}
-                  className="w-full px-3.5 py-2.5 bg-[#F4F1EA] border border-[#D4CFC4] focus:border-[#2B2F36] text-sm outline-none resize-y"
-                />
-              </div>
-              {errors.q7AntiAvatarSelected && (
-                <p id="q7AntiAvatarSelected-error" className="text-xs text-[#C85A28]">{errors.q7AntiAvatarSelected}</p>
-              )}
-            </section>
-
-            {errorCount > 0 && (
-              <p role="alert" className="text-sm text-burnt-hover">
-                {isEs ? `Revisa los campos marcados (${errorCount}).` : `Please check the highlighted fields (${errorCount}).`}
-              </p>
-            )}
-            {submitError && (
-              <div className="p-4 border border-[#C85A28] bg-[#C85A28]/10 text-sm text-[#2B2F36]">
-                {submitError}
-              </div>
-            )}
-
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <span className="font-mono text-xs text-[#5A606B]">{savedNotice}</span>
-              {practice ? <button className="px-4 py-3 text-sm bg-slate-ink text-white" type="submit">
-                {Object.keys(violations).length ? (isEs ? 'Revisar respuestas' : 'Check answers') :
-                  (isEs ? 'Todo listo · Solo práctica' : 'Complete · Practice only')}
-              </button> : <button
-                type="submit"
-                disabled={isSubmitting}
-                className="intake-submit inline-flex items-center justify-center gap-2 px-7 py-4 bg-[#C85A28] text-[#FAF8F4] text-sm font-semibold hover:bg-[#AF4C1F] disabled:opacity-60 transition-colors whitespace-nowrap"
-              >
-                <span>
-                  {isSubmitting
-                    ? isEs
-                      ? 'Guardando 01. Posicionamiento...'
-                      : 'Locking In 01. Positioning...'
-                    : isEs
-                    ? 'Enviar 01. Posicionamiento'
-                    : 'Submit 01. Positioning'}
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </button>}
-            </div>
-          </form>
-        ))}
-      </main>
-    </div>
-  );
+              </details>
+            </div>;
+          })}
+          {buyers.length<3 && <button type="button" className="sv-border mt-3" onClick={addBuyer}><Plus size={16}/>{t('Add buyer type','Agregar tipo de cliente')}</button>}
+        </>)}
+        {question(4,t('What is the buyer trying to solve?','¿Qué quiere resolver el cliente?'),
+          t('Select the concerns you have heard or describe them below.','Selecciona las inquietudes que has escuchado o descríbelas abajo.'),<>
+          {checks(true)}
+          {answer('q4PainsOther',t('In their words, what is at stake?','En sus palabras, ¿qué está en juego?'),1000,2)}
+          <details className="mt-3"><summary>{t('What else have they considered? (optional)','¿Qué otras opciones han considerado? (opcional)')}</summary>
+            {answer('alternatives',t('Another provider, a cheaper offer, in-house work, DIY, waiting or doing nothing','Otro proveedor, menor precio, equipo interno, hacerlo por cuenta propia, esperar o no hacer nada'),400,2)}</details>
+        </>)}
+        {question(5,t('What does a good result look like?','¿Cómo se reconoce un buen resultado?'),
+          t('Describe what must get done, what worries them and what a delay or mistake could cost.','Describe la tarea, lo que les preocupa y lo que podría costar un retraso o un error.'),
+          answer('q5DreamState',t('What would each buyer notice or be able to do afterward?','¿Qué notaría o podría hacer después cada cliente?')))}
+        {question(6,t('What makes your service different?','¿Qué distingue tu servicio?'),
+          t('Choose something the customer can observe. Separate current practice from future plans.','Elige algo que el cliente pueda observar. Distingue lo que ya haces de lo que planeas hacer.'),<>
+          {answer('q6SignatureStandard',t('What do you do consistently and how can the customer check?','¿Qué haces siempre y cómo lo puede comprobar el cliente?'))}
+          <details className="mt-3"><summary>{t('Add evidence you have checked (optional)','Agregar evidencia que has revisado (opcional)')}</summary>
+            {answer('evidence',t('What did you verify in a completed job, review, referral or lost bid?','¿Qué confirmaste en un trabajo, reseña, recomendación o cotización perdida?'),600,2)}
+          </details>
+        </>)}
+        {question(7,t('What should your team ask before quoting?','¿Qué debe preguntar tu equipo antes de cotizar?'),
+          t('Select situations that need a closer look. A concern alone is a reason to ask a question.','Marca situaciones que requieren atención. Una duda por sí sola es motivo para preguntar.'),<>
+          {checks(false)}
+          {answer('q7AntiAvatarOther',t('Which decisions can the team make, and when must they ask you?','¿Qué puede decidir el equipo y cuándo debe consultarte?'),1000,2)}
+        </>)}
+        {errorCount>0 && <p role="alert" className="sv-error">{t('Check the highlighted answers','Revisa las respuestas marcadas')} ({errorCount})</p>}
+        {submitError && <p role="alert" className="sv-error">{submitError}</p>}
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <span className="text-sm">{practice?t('Offline · No submission','Sin conexión · Sin envío'):t('AI draft for review · No charge on submission','Borrador con IA para revisión · Sin cobro al enviar')}</span>
+          <button type="submit" disabled={isSubmitting} className="inline-flex gap-2 items-center px-5 py-3 bg-[#99421c] text-white font-semibold disabled:opacity-60">
+            {practice?t('Preview my answers','Ver mis respuestas'):isSubmitting?t('Saving…','Guardando…'):t('Submit Positioning','Enviar Posicionamiento')} <ArrowRight size={16}/>
+          </button>
+        </div>
+      </form>)}
+    </main>
+  </div>;
 }

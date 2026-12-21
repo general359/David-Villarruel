@@ -50,7 +50,7 @@ export const LAUNCHPAD_INDUSTRY_PRESETS_ES: {
 
 export const OWNER_QUESTIONS_ES = [
   { question: 'Tienes la agenda llena. ¿Qué trabajos vale la pena repetir?', change: 'Compara cobros y costos por trabajo en un tablero semanal.' },
-  { question: '¿Rehaces la misma cotización cada noche?', change: 'Usa un menú de servicios para mostrar qué incluye cada precio.' },
+  { question: '¿Rehaces la misma cotización cada noche?', change: 'Muestra qué incluye cada servicio y dónde termina el trabajo.' },
   { question: '¿El equipo hace trabajo extra antes de que el cliente apruebe el precio?', change: 'Una lista indica quién pide autorización y quién actualiza la factura.' },
 ];
 
@@ -71,7 +71,7 @@ export const OPERATOR_TRACKS_ES: OperatorTrack[] = [
     ],
     outcomeTitle: 'Herramientas opcionales',
     outcomes: [
-      'Un menú de tres niveles con lo que incluye cada precio y lo que se cobra aparte (02. Menú)',
+      'Un menú para el cliente con lo que se incluye y lo que requiere aprobación aparte (02. Menú)',
       'Una hoja de cotización y guiones para responder a nuevos clientes (05. Precios, 06. Conexión)',
       'Preguntas sobre cuentas bancarias, seguros y contratos para tus asesores (07. Protección)',
       'Un perfil de cliente y preguntas para decidir qué trabajos cotizar (01. Posicionamiento)',
@@ -202,8 +202,8 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     role: 'Internal',
     title: '01. Posicionamiento',
     hook: '¿Aceptas trabajos que exigen más tiempo del que valen?',
-    deliverable: 'Un perfil de cliente, una lista de trabajos que aceptas o rechazas y cinco preguntas para evaluar consultas.',
-    problemSolved: 'Usa las preguntas para decidir si un trabajo te conviene antes de cotizar.',
+    deliverable: 'Guía de seis partes con prioridades, mapa de necesidades, posicionamiento, mensajes, cinco preguntas y registro de diez consultas.',
+    problemSolved: 'Dale al equipo una hoja para decidir cuándo cotizar, aclarar, consultarte o rechazar.',
     bundles: ['Motor de Margen y Cotización', 'Negocio Llave en Mano', 'Pieza Individual ($250)'],
   },
   {
@@ -214,7 +214,7 @@ export const SPIRAL_BRICKS_ES: SpiralBrick[] = [
     role: 'Internal',
     title: '02. Menú',
     hook: '¿Cada pedido acaba siendo un paquete a medida?',
-    deliverable: 'Tres niveles de servicio con sus límites y opciones de trabajo personalizado o recurrente.',
+    deliverable: 'Un menú para el cliente, una guía para atender cambios y una lista de tareas que puedes delegar.',
     problemSolved: 'Muestra qué incluye cada nivel y qué requiere otra cotización.',
     bundles: [
       'Motor de Margen y Cotización',
@@ -381,8 +381,8 @@ export const PRICING_TIERS_ES: PricingTier[] = [
     audience: 'Para quienes necesitan cotizaciones uniformes con límites claros',
     bricksIncluded: BUNDLE_MAP['profit-quoting'].bricksIncludedEs,
     highlights: [
-      '01. Posicionamiento — Carta Estratégica y Filtro de Banderas Rojas',
-      '02. Menú — Paquetes Bueno / Mejor / Superior con Límites de Alcance',
+      '01. Posicionamiento — Guía de clientes y hoja de llamadas para el equipo',
+      '02. Menú — Opciones de servicio, inclusiones y límites',
       '04. Sistemas — Tres listas de trabajo y una guía para el primer día',
       '05. Precios — Hoja de cotización con precios mínimos y reglas para extras',
       'Horizonte — Plan de Capacidad y Contratación a 12 Meses',
